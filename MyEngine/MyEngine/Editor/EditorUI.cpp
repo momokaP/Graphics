@@ -294,6 +294,9 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 	ImGui::Checkbox("Auto Reload Shaders", &ctx.renderer.HotReload().enabled);
 	ImGui::SameLine();
 	if (ImGui::Button("Reload All (F5)")) ctx.renderer.RequestShaderReload();
+	auto& cache = ctx.renderer.Shaders().Cache();  
+	ImGui::Text("Shader cache: %d hit / %d miss", cache.hits, cache.misses);
+	if (ImGui::Button("Clear Shader Cache")) cache.Clear();
 
 	bool vsync = ctx.renderer.VSync();
 	if (ImGui::Checkbox("VSync", &vsync)) ctx.renderer.SetVSync(vsync);

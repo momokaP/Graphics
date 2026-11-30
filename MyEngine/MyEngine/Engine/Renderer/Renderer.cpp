@@ -71,7 +71,7 @@ void Renderer::Init(const Desc& desc)
         m_pickReadback->SetName(L"Pick Readback");
     }
 
-    m_shaderCompiler.Init(Paths::ShaderSourceDir());
+    m_shaderCompiler.Init(Paths::ShaderSourceDir(), Paths::ExeDir() / L"ShaderCache");
 
     CreateRootSignature();
 
@@ -87,7 +87,16 @@ void Renderer::Init(const Desc& desc)
             m_tonemapPass.Init(ctx);
         });
 
-    if(!CreateAllPipelines()) // 시작 시 실패 = 그릴 수 없음 → 에러 내용과 함께 종료
+    const auto t0 = std::chrono::high_resolution_clock::now();
+    const bool pipelinesOk = CreateAllPipelines();
+    const float totalMs = std::chrono::duration<float, std::milli>(std::chrono::high_resolution_clock::now() - t0).count();
+
+    char buf[160];
+    sprintf_s(buf, "[Shader] startup: pipelines %.1f ms (DXC %.1f ms, cache %d hit / %d miss)\n",
+        totalMs, m_shaderCompiler.compileMs, m_shaderCompiler.Cache().hits, m_shaderCompiler.Cache().misses);
+    OutputDebugStringA(buf);
+
+    if(!pipelinesOk) // 시작 시 실패 = 그릴 수 없음 → 에러 내용과 함께 종료
         throw std::runtime_error("Shader compilation failed at startup:\n\n" + m_shaderCompiler.ErrorSummary());
 
     CreateSizeDependentTargets(m_width, m_height);

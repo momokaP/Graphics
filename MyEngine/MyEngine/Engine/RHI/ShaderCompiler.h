@@ -8,6 +8,8 @@
 #include <map>
 #include <set>
 
+#include "RHI/ShaderCache.h"
+
 // 셰이더 모델은 이곳에서만 정한다. 두 줄은 항상 같은 버전이어야 함
 #define ENGINE_SM_SUFFIX L"6_6"
 inline constexpr D3D_SHADER_MODEL kRequiredShaderModel = D3D_SHADER_MODEL_6_6;
@@ -49,7 +51,10 @@ public:
 	ShaderCompiler(const ShaderCompiler&) = delete;
 	ShaderCompiler& operator=(const ShaderCompiler&) = delete;
 
-	void Init(const std::filesystem::path& sourceDir);
+	void Init(const std::filesystem::path& sourceDir, const std::filesystem::path& cacheDir);
+	ShaderCache& Cache() { return m_cache; }
+	float compileMs = 0.0f;
+
 	ShaderResult Compile(const ShaderDesc& desc); // 실패해도 예외 없음
 	std::vector<uint8_t> CompileOrThrow(const ShaderDesc& desc); // Compile을 감싸 실패 시 예외
 	
@@ -73,4 +78,8 @@ private:
 	std::map<std::string, std::string> m_errors;
 	std::set<std::filesystem::path> m_scopeDeps;
 	bool m_scopeActive = false;
+
+	uint64_t MakeRequestKey(const ShaderDesc& desc, const std::vector<LPCWSTR>& args) const;
+	ShaderCache m_cache;
+	uint64_t m_compilerVersionHash = 0;
 };

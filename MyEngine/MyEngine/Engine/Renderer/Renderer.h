@@ -66,7 +66,7 @@ public:
     bool ConsumePickResult(uint32_t& outId);
 
     void RequestShaderReload() { m_reloadRequested = true; }
-    const ShaderCompiler& Shaders() const { return m_shaderCompiler; }
+    ShaderCompiler& Shaders() { return m_shaderCompiler; }
 
     ShaderHotReloader& HotReload() { return m_hotReload; }
 

@@ -179,6 +179,7 @@
     <ClCompile Include="Engine\RHI\LinearUploadAllocator.cpp" />
     <ClCompile Include="Engine\RHI\PipelineBuilder.cpp" />
     <ClCompile Include="Engine\RHI\RootSignatureBuilder.cpp" />
+    <ClCompile Include="Engine\RHI\ShaderCache.cpp" />
     <ClCompile Include="Engine\RHI\ShaderCompiler.cpp" />
     <ClCompile Include="Engine\RHI\SwapChain.cpp" />
     <ClCompile Include="Engine\RHI\Texture.cpp" />
@@ -215,6 +216,7 @@
     <ClInclude Include="Engine\Renderer\RenderScene.h" />
     <ClInclude Include="Engine\Renderer\Renderer.h" />
     <ClInclude Include="Engine\Renderer\ShaderHotReloader.h" />
+    <ClInclude Include="Engine\RHI\ShaderCache.h" />
     <ClInclude Include="Engine\RHI\ShaderCompiler.h" />
     <ClInclude Include="Engine\Scene\Camera.h" />
     <ClInclude Include="Engine\Scene\Picking.h" />

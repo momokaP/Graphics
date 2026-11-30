@@ -63,12 +63,24 @@ namespace
 ShaderCompiler::ShaderCompiler() = default;
 ShaderCompiler::~ShaderCompiler() = default;
 
-void ShaderCompiler::Init(const fs::path& sourceDir)
+void ShaderCompiler::Init(const fs::path& sourceDir, const std::filesystem::path& cacheDir)
 {
 	m_sourceDir = sourceDir;
 	ThrowIfFailed(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&m_utils)));
 	ThrowIfFailed(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&m_compiler)));
 	ThrowIfFailed(m_utils->CreateDefaultIncludeHandler(&m_includeHandler)); // #include "X.hlsli" 처리
+
+	m_cache.Init(cacheDir, sourceDir);
+	UINT32 ver[3] = {};
+	ComPtr<IDxcVersionInfo> vi;
+	if (SUCCEEDED(m_compiler.As(&vi))) vi->GetVersion(&ver[0], &ver[1]);
+	ComPtr<IDxcVersionInfo2> vi2;
+	if (SUCCEEDED(m_compiler.As(&vi2)))
+	{
+		char* commit = nullptr;
+		if (SUCCEEDED(vi2->GetCommitInfo(&ver[2], &commit)) && commit) CoTaskMemFree(commit);
+	}
+	m_compilerVersionHash = HashBytes(ver, sizeof(ver));
 }
 
 ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
@@ -90,21 +102,7 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 			return res;
 		};
 
-	// ── 1) 소스 읽기 ──
-	ComPtr<IDxcBlobEncoding> source;
-	if (FAILED(m_utils->LoadFile(fullPath.c_str(), nullptr, &source)))
-	{
-		r.messages = "Shader file not found: " + fullPath.string();
-		m_errors[key] = r.messages;
-		return finish(r);
-	}
-
-	DxcBuffer buffer = {};
-	buffer.Ptr = source->GetBufferPointer();
-	buffer.Size = source->GetBufferSize();
-	buffer.Encoding = DXC_CP_UTF8;
-
-	// ── 2) 인자 (dxc.exe 명령줄과 같은 형식) ──
+	// ── 인자 (dxc.exe 명령줄과 같은 형식) ──
 	const std::wstring includeDir = m_sourceDir.wstring();
 	std::vector<LPCWSTR> args = {
 		fullPath.c_str(),            // 에러 메시지에 표시할 파일 이름 (첫 인자)
@@ -123,13 +121,42 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 	};
 	for (const std::wstring& d : desc.defines) { args.push_back(L"-D"); args.push_back(d.c_str()); }
 
-	// ── 3) 컴파일 ──
+	// ── 캐시 조회 ──
+	const uint64_t requestKey = MakeRequestKey(desc, args);
+	{
+		std::set<fs::path> cachedDeps;
+		if (m_cache.TryLoad(requestKey, r.bytecode, cachedDeps))
+		{
+			deps.insert(cachedDeps.begin(), cachedDeps.end());
+			r.ok = true;
+			m_errors.erase(key);
+			return finish(r);
+		}
+	}
+
+	// ── 소스 읽기 ──
+	ComPtr<IDxcBlobEncoding> source;
+	if (FAILED(m_utils->LoadFile(fullPath.c_str(), nullptr, &source)))
+	{
+		r.messages = "Shader file not found: " + fullPath.string();
+		m_errors[key] = r.messages;
+		return finish(r);
+	}
+
+	DxcBuffer buffer = {};
+	buffer.Ptr = source->GetBufferPointer();
+	buffer.Size = source->GetBufferSize();
+	buffer.Encoding = DXC_CP_UTF8;
+
+	// ── 컴파일 ──
+	const auto t0 = std::chrono::high_resolution_clock::now();
 	ComPtr<IDxcResult> result;
 	RecordingIncludeHandler include(m_includeHandler.Get(), m_sourceDir, deps);
 	ThrowIfFailed(m_compiler->Compile(&buffer, args.data(), UINT32(args.size()),
 		&include, IID_PPV_ARGS(&result))); // 이 HRESULT는 "호출 자체"의 성공 여부
+	compileMs += std::chrono::duration<float, std::milli>(std::chrono::high_resolution_clock::now() - t0).count();
 
-	// ── 4) 에러/경고 메시지 (성공해도 경고가 있을 수 있음) ──
+	// ── 에러/경고 메시지 (성공해도 경고가 있을 수 있음) ──
 	ComPtr<IDxcBlobUtf8> errors;
 	result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr);
 	if (errors && errors->GetStringLength() > 0)
@@ -147,13 +174,14 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 		return finish(r); // ok = false, bytecode 비어 있음
 	}
 
-	// ── 5) DXIL 꺼내기 ──
+	// ── DXIL 꺼내기 ──
 	ComPtr<IDxcBlob> object;
 	ThrowIfFailed(result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&object), nullptr));
 	const auto* p = static_cast<const uint8_t*>(object->GetBufferPointer());
 	r.bytecode.assign(p, p + object->GetBufferSize());
 	r.ok = true;
 	m_errors.erase(key); // 이 파일은 이제 정상
+	m_cache.Store(requestKey, deps, r.bytecode);
 	return finish(r);
 }
 
@@ -171,4 +199,19 @@ std::string ShaderCompiler::ErrorSummary() const
 	for (const auto& [file, msg] : m_errors)
 		s += "[" + file + "]\n" + msg + "\n";
 	return s;
+}
+
+uint64_t ShaderCompiler::MakeRequestKey(const ShaderDesc& desc, const std::vector<LPCWSTR>& args) const
+{
+	uint64_t h = HashBytes(&m_compilerVersionHash, sizeof(m_compilerVersionHash));
+	const std::wstring rel = desc.file.generic_wstring();
+	h = HashBytes(rel.data(), rel.size() * sizeof(wchar_t), h);
+
+	for (size_t i = 0; i < args.size(); ++i)
+	{
+		if (wcscmp(args[i], L"-I") == 0) { ++i; continue; }
+		h = HashBytes(args[i], wcslen(args[i]) * sizeof(wchar_t), h);
+		h = HashBytes("\0", 1, h);
+	}
+	return h;
 }
