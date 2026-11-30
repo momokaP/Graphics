@@ -18,6 +18,7 @@
 #include "Renderer/Passes/TonemapPass.h"
 #include "Renderer/Passes/UIPass.h"
 #include "Renderer/Passes/IdPass.h"
+#include "Renderer/ShaderHotReloader.h"
 
 struct RenderScene;
 namespace DirectX { class ResourceUploadBatch; }
@@ -66,6 +67,9 @@ public:
 
     void RequestShaderReload() { m_reloadRequested = true; }
     const ShaderCompiler& Shaders() const { return m_shaderCompiler; }
+
+    ShaderHotReloader& HotReload() { return m_hotReload; }
+
 private:
     void CreateRootSignature();
     void CreateSizeDependentTargets(UINT width, UINT height);
@@ -124,4 +128,10 @@ private:
 
     bool CreateAllPipelines();
     bool m_reloadRequested = false;
+
+    std::vector<RenderPass*> AllPasses();
+    bool BuildPipelines(const std::vector<RenderPass*>& passes);
+    bool BuildPass(RenderPass& pass, const RenderInitContext& ctx);
+
+    ShaderHotReloader m_hotReload;
 };

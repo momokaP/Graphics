@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "Editor/EditorUI.h" 인식 못함
+#include "Editor/EditorUI.h"
 
 #include <imgui.h>
 #include <string>
@@ -291,6 +291,9 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 	ImGui::Checkbox("Wireframe", &ctx.view.wireframe);
 	ImGui::ColorEdit3("Wireframe Color", &ctx.view.wireColor.x);
 	ImGui::Checkbox("Perspective", &ctx.view.perspective);
+	ImGui::Checkbox("Auto Reload Shaders", &ctx.renderer.HotReload().enabled);
+	ImGui::SameLine();
+	if (ImGui::Button("Reload All (F5)")) ctx.renderer.RequestShaderReload();
 
 	bool vsync = ctx.renderer.VSync();
 	if (ImGui::Checkbox("VSync", &vsync)) ctx.renderer.SetVSync(vsync);

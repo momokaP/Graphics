@@ -31,7 +31,7 @@ bool TonemapPass::CreatePipelines(const RenderInitContext& ctx)
         .Build(ctx.device, L"Tonemap PSO");
     if (!pso)
     {
-        ctx.shaders->ReportError("Tonemap PSO", "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
+        ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
         return false;
     }
 

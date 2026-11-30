@@ -36,7 +36,7 @@ bool BloomPass::CreatePipelines(const RenderInitContext& ctx)
     auto newBlur = make(blur, L"Bloom Blur PSO");
     if (!newBright || !newBlur)
     {
-        ctx.shaders->ReportError("Bloom PSO", "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
+        ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");
         return false;
     }
 

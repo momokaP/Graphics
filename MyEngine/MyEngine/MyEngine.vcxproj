@@ -171,6 +171,7 @@
     <ClCompile Include="Engine\Renderer\Passes\TonemapPass.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\UIPass.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\WireframePass.cpp" />
+    <ClCompile Include="Engine\Renderer\ShaderHotReloader.cpp" />
     <ClCompile Include="Engine\RHI\DescriptorHeap.cpp" />
     <ClCompile Include="Engine\RHI\GpuBuffer.cpp" />
     <ClCompile Include="Engine\RHI\GpuResource.cpp" />
@@ -213,6 +214,7 @@
     <ClInclude Include="Engine\Renderer\RenderTypes.h" />
     <ClInclude Include="Engine\Renderer\RenderScene.h" />
     <ClInclude Include="Engine\Renderer\Renderer.h" />
+    <ClInclude Include="Engine\Renderer\ShaderHotReloader.h" />
     <ClInclude Include="Engine\RHI\ShaderCompiler.h" />
     <ClInclude Include="Engine\Scene\Camera.h" />
     <ClInclude Include="Engine\Scene\Picking.h" />

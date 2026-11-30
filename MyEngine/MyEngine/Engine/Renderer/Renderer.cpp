@@ -132,11 +132,18 @@ void Renderer::Resize(UINT width, UINT height)
 
 void Renderer::Render(const RenderScene& scene)
 {
-    if (m_reloadRequested) // 프레임 경계에서 (명령 기록 전)
+    std::vector<RenderPass*> toBuild;
+    if (m_reloadRequested) { m_reloadRequested = false; toBuild = AllPasses(); }
+    else { toBuild = m_hotReload.Poll(); }
+
+    if (!toBuild.empty())
     {
-        m_reloadRequested = false;
-        const bool ok = CreateAllPipelines();
-        OutputDebugStringA(ok ? "[Shader] Reload OK\n" : "[Shader] Reload FAILED (previous shaders kept)\n");
+        const auto t0 = std::chrono::high_resolution_clock::now();
+        const bool ok = BuildPipelines(toBuild);
+        const float ms = std::chrono::duration<float, std::milli>(std::chrono::high_resolution_clock::now() - t0).count();
+        char buf[96];
+        sprintf_s(buf, "[HotReload] %s (%zu pass, %.1f ms)\n", ok ? "OK" : "FAILED (previous kept)", toBuild.size(), ms);
+        OutputDebugStringA(buf);
     }
 
     ResolvePick(); // 이 슬롯에 2프레임 전 기록한 복사가 있으면 읽음
@@ -344,16 +351,32 @@ void Renderer::RecordPickCopy(ID3D12GraphicsCommandList* cmd, UINT x, UINT y)
 
 bool Renderer::CreateAllPipelines()
 {
+    return BuildPipelines(AllPasses()); // 시작 시 = 전체 빌드 (의존성도 여기서 처음 등록됨)
+}
+
+std::vector<RenderPass*> Renderer::AllPasses()
+{
+    return { &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass };
+}
+
+bool Renderer::BuildPass(RenderPass& pass, const RenderInitContext& ctx)
+{
+    m_shaderCompiler.ClearError(pass.PsoErrorKey()); // 지난번 PSO 생성 에러는 지우고 다시 시도
+    m_shaderCompiler.BegineDependencyScope();
+    const bool ok = pass.CreatePipelines(ctx);
+    m_hotReload.SetDependencies(&pass, m_shaderCompiler.EndDependencyScope(), ok);
+    return ok;
+}
+
+bool Renderer::BuildPipelines(const std::vector<RenderPass*>& passes)
+{
     RenderInitContext ctx = MakeInitContext();
     bool ok = true;
-    // && 가 아니라 &= → 앞이 실패해도 나머지도 시도
-    // (에러를 한 번에 모두 보여 주기 위해)
-    ok &= m_skyboxPass.CreatePipelines(ctx);
-    ok &= m_forwardPass.CreatePipelines(ctx);
-    ok &= m_wireframePass.CreatePipelines(ctx);
-    ok &= m_idPass.CreatePipelines(ctx);
-    ok &= m_bloomPass.CreatePipelines(ctx);
-    ok &= m_tonemapPass.CreatePipelines(ctx);
+    for (RenderPass* p : passes)
+    {
+        ok &= BuildPass(*p, ctx);
+        OutputDebugStringW((std::wstring(L"[HotReload] rebuilt ") + p->Name() + L"\n").c_str());
+    }
     return ok;
 }
 

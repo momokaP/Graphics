@@ -27,7 +27,7 @@ namespace hlsl
 #define INTEROP_BEGIN
 #define INTEROP_END
 #endif
-
+ 
 #define MAX_LIGHTS       3
 #define NUM_DIR_LIGHTS   1
 #define NUM_POINT_LIGHTS 1

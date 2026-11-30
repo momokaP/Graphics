@@ -4,11 +4,61 @@
 #include <dxcapi.h>
 #include <stdexcept>
 #include "DXSampleHelper.h"
+#include <set>
 
 #pragma comment(lib, "dxcompiler.lib")
 
 using Microsoft::WRL::ComPtr;
 namespace fs = std::filesystem;
+
+namespace
+{
+	// 기본 include 핸들러를 감싸서 "실제로 읽은 파일"을 기록 (핫 리로드 의존성용)
+	//   Compile 호출 동안만 스택에 존재 → 참조 카운트는 형식만 맞춤
+	class RecordingIncludeHandler final : public IDxcIncludeHandler
+	{
+	public:
+		RecordingIncludeHandler(IDxcIncludeHandler* inner, const fs::path& baseDir, std::set<fs::path>& out)
+			: m_inner(inner), m_baseDir(baseDir), m_out(out) {}
+	
+		HRESULT STDMETHODCALLTYPE LoadSource(LPCWSTR fileName, IDxcBlob** includeSource) override
+		{
+			const HRESULT hr = m_inner->LoadSource(fileName, includeSource);
+			if (SUCCEEDED(hr)) // DXC는 include 경로 후보를 여러 개 시도함 → 성공한 것만 기록
+				m_out.insert(Normalize(fileName));
+			return hr;
+		}
+
+		HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
+		{
+			if (riid == __uuidof(IDxcIncludeHandler) || riid == __uuidof(IUnknown))
+			{
+				*ppv = static_cast<IDxcIncludeHandler*>(this);
+				AddRef();
+				return S_OK;
+			}
+			*ppv = nullptr;
+			return E_NOINTERFACE;
+		}
+		ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
+		ULONG STDMETHODCALLTYPE Release() override { return --m_refs; }
+
+	private:
+		fs::path Normalize(const fs::path& p) const
+		{
+			const fs::path abs = p.is_relative() ? m_baseDir / p : p;
+			std::error_code ec;
+			const fs::path c = fs::weakly_canonical(abs, ec); // "./", "..", 대소문자 경로 정리
+			return ec ? abs.lexically_normal() : c;
+		}
+
+		IDxcIncludeHandler* m_inner;
+		fs::path m_baseDir;
+		std::set<fs::path>& m_out;
+		ULONG m_refs = 1;
+	};
+
+}
 
 ShaderCompiler::ShaderCompiler() = default;
 ShaderCompiler::~ShaderCompiler() = default;
@@ -27,13 +77,26 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 	const fs::path fullPath = m_sourceDir / desc.file;
 	const std::string key = desc.file.string();
 
+	std::set<fs::path> deps;
+	{
+		std::error_code ec;
+		const fs::path c = fs::weakly_canonical(fullPath, ec);
+		deps.insert(ec ? fullPath : c); // 본 파일은 읽기 전에 기록 → 파일이 없어서 실패해도 "생기면" 다시 시도
+	}
+	auto finish = [&](ShaderResult& res) -> ShaderResult&
+		{
+			res.dependencies.assign(deps.begin(), deps.end());
+			if (m_scopeActive) m_scopeDeps.insert(deps.begin(), deps.end());
+			return res;
+		};
+
 	// ── 1) 소스 읽기 ──
 	ComPtr<IDxcBlobEncoding> source;
 	if (FAILED(m_utils->LoadFile(fullPath.c_str(), nullptr, &source)))
 	{
 		r.messages = "Shader file not found: " + fullPath.string();
 		m_errors[key] = r.messages;
-		return r;
+		return finish(r);
 	}
 
 	DxcBuffer buffer = {};
@@ -62,8 +125,9 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 
 	// ── 3) 컴파일 ──
 	ComPtr<IDxcResult> result;
+	RecordingIncludeHandler include(m_includeHandler.Get(), m_sourceDir, deps);
 	ThrowIfFailed(m_compiler->Compile(&buffer, args.data(), UINT32(args.size()),
-		m_includeHandler.Get(), IID_PPV_ARGS(&result))); // 이 HRESULT는 "호출 자체"의 성공 여부
+		&include, IID_PPV_ARGS(&result))); // 이 HRESULT는 "호출 자체"의 성공 여부
 
 	// ── 4) 에러/경고 메시지 (성공해도 경고가 있을 수 있음) ──
 	ComPtr<IDxcBlobUtf8> errors;
@@ -80,7 +144,7 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 	{
 		if(r.messages.empty()) r.messages = "Unknown compile error";
 		m_errors[key] = r.messages; // 실패 기록
-		return r; // ok = false, bytecode 비어 있음
+		return finish(r); // ok = false, bytecode 비어 있음
 	}
 
 	// ── 5) DXIL 꺼내기 ──
@@ -90,7 +154,7 @@ ShaderResult ShaderCompiler::Compile(const ShaderDesc& desc)
 	r.bytecode.assign(p, p + object->GetBufferSize());
 	r.ok = true;
 	m_errors.erase(key); // 이 파일은 이제 정상
-	return r;
+	return finish(r);
 }
 
 std::vector<uint8_t> ShaderCompiler::CompileOrThrow(const ShaderDesc& desc)

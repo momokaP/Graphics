@@ -35,7 +35,7 @@ bool SkyboxPass::CreatePipelines(const RenderInitContext& ctx)
         .Build(ctx.device, L"Skybox PSO");
     if (!pso)
     {
-        ctx.shaders->ReportError("Skybox PSO", "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
+        ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");
         return false;
     }
 

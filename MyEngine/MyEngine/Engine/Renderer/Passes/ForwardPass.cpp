@@ -30,7 +30,7 @@ bool ForwardPass::CreatePipelines(const RenderInitContext& ctx)
         .TryBuild(ctx.device, L"Forward PSO");
     if (!pso)
     {
-        ctx.shaders->ReportError("Forward PSO", "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
+        ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");
         return false;
     }
 

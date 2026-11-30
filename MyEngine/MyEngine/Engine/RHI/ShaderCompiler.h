@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <d3dcommon.h> // D3D_SHADER_MODEL
 #include <map>
+#include <set>
 
 // 셰이더 모델은 이곳에서만 정한다. 두 줄은 항상 같은 버전이어야 함
 #define ENGINE_SM_SUFFIX L"6_6"
@@ -36,6 +37,7 @@ struct ShaderResult
 	bool ok = false;
 	std::vector<uint8_t> bytecode;
 	std::string messages;  // 에러 + 경고 (성공해도 경고가 있을 수 있음)
+	std::vector<std::filesystem::path> dependencies; // 본 파일 + 실제로 읽은 include
 };
 
 // DXC 래퍼. DX12 전용 도구라 RHI 계층에 둔다.
@@ -58,10 +60,17 @@ public:
 	void ReportError(const std::string& key, const std::string& message) { m_errors[key] = message; }
 	std::string ErrorSummary() const; // 메시지 박스용으로 전부 이어 붙임
 
+	// ── 의존성 범위: Begin~End 사이의 모든 Compile이 읽은 파일을 모음 (패스 하나 단위) ──
+	void BegineDependencyScope() { m_scopeDeps.clear(); m_scopeActive = true; }
+	std::set<std::filesystem::path> EndDependencyScope() { m_scopeActive = false; return std::move(m_scopeDeps); }
+	void ClearError(const std::string& key) { m_errors.erase(key); }
+	
 private:
 	Microsoft::WRL::ComPtr<IDxcUtils> m_utils;
 	Microsoft::WRL::ComPtr<IDxcCompiler3> m_compiler;
 	Microsoft::WRL::ComPtr<IDxcIncludeHandler> m_includeHandler;
 	std::filesystem::path m_sourceDir;
 	std::map<std::string, std::string> m_errors;
+	std::set<std::filesystem::path> m_scopeDeps;
+	bool m_scopeActive = false;
 };

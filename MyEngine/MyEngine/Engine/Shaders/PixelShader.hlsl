@@ -165,7 +165,7 @@ float4 main(PSInput input) : SV_TARGET
     if (mat.useSmoothstep)
         rim = smoothstep(0.0, 1.0, rim);
     float3 rimTerm = pow(rim, mat.rimPower) * mat.rimColor * mat.rimStrength;
-
+    
     return float4(direct + iblDiffuse + iblSpecular + rimTerm, 1.0);
 }
 

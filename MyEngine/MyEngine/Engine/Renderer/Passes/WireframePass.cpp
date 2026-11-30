@@ -35,7 +35,7 @@ bool WireframePass::CreatePipelines(const RenderInitContext& ctx)
         .Build(ctx.device, L"Wireframe PSO");
     if (!pso)
     {
-        ctx.shaders->ReportError("Wireframe PSO", "CreateGraphicsPipelineState failed (see D3D12 debuf output)");
+        ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");
         return false;
     }
 
