@@ -34,7 +34,7 @@ bool IdPass::CreatePipelines(const RenderInitContext& ctx)
 		.Cull(D3D12_CULL_MODE_NONE)
 		.DepthTest(true, D3D12_COMPARISON_FUNC_LESS) // 일반 깊이 테스트
 		.DepthWrite(true) // IdPass 안에서 가장 가까운 것이 이기도록
-		.Build(ctx.device, L"Id PSO");
+		.TryBuild(ctx.device, L"Id PSO");
 	if (!pso)
 	{
 		ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");

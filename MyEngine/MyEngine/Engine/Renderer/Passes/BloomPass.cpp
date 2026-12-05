@@ -1,6 +1,6 @@
+#include "stdafx.h"
 #include "Renderer/Passes/BloomPass.h"
 #include <algorithm>
-#include "stdafx.h"
 #include "Renderer/RenderTypes.h"
 #include "Renderer/RenderScene.h"
 #include "RHI/PipelineBuilder.h"
@@ -11,6 +11,7 @@
 #include "Paths.h"
 #include "Vertex.h"
 #include "Engine/RHI/ShaderCompiler.h"
+#include "Renderer/GpuMarker.h"
 
 void BloomPass::Init(const RenderInitContext& ctx)
 {    
@@ -30,7 +31,7 @@ bool BloomPass::CreatePipelines(const RenderInitContext& ctx)
                 .VS(vs.bytecode).PS(ps.bytecode)
                 .RenderTarget(kHdrFormat)                     // 깊이 없음 → DepthFormat 생략(UNKNOWN)
                 .Cull(D3D12_CULL_MODE_NONE).DepthTest(false)
-                .Build(ctx.device, name);
+                .TryBuild(ctx.device, name);
         };
     auto newBright = make(bright, L"Bloom Bright PSO");
     auto newBlur = make(blur, L"Bloom Blur PSO");
@@ -82,10 +83,16 @@ void BloomPass::Execute(RenderContext& ctx)
             cmd->DrawInstanced(3, 1, 0, 0);
             target.Transition(cmd, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         };
-
-    draw(m_brightPSO.Get(), m_bloom[0], *ctx.targets->sceneColor);   // 입력: SceneColor (이미 SRV 상태)
+    {
+        GpuScope scope(cmd, ctx.profiler, L"Bright");
+        draw(m_brightPSO.Get(), m_bloom[0], *ctx.targets->sceneColor);   // 입력: SceneColor (이미 SRV 상태)
+    }
     for (int i = 0; i < s.bloomBlurCount; ++i)
     {
+        wchar_t name[16];
+        swprintf_s(name, L"Blur%d", i);
+        GpuScope scope(cmd, ctx.profiler, name);
+
         pc.direction = DirectX::SimpleMath::Vector2(1.0f, 0.0f);
         draw(m_blurPSO.Get(), m_bloom[1], m_bloom[0]);
         pc.direction = DirectX::SimpleMath::Vector2(0.0f, 1.0f);

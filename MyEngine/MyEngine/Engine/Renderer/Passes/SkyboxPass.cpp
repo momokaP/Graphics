@@ -32,7 +32,7 @@ bool SkyboxPass::CreatePipelines(const RenderInitContext& ctx)
         .VS(vs.bytecode).PS(ps.bytecode).InputLayout(kVertexLayout)
         .RenderTarget(kHdrFormat).DepthFormat(kDepthFormat)
         .Cull(D3D12_CULL_MODE_NONE).DepthWrite(false)
-        .Build(ctx.device, L"Skybox PSO");
+        .TryBuild(ctx.device, L"Skybox PSO");
     if (!pso)
     {
         ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");

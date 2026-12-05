@@ -85,6 +85,17 @@ void EditorUI::DrawStats(EditorContext& ctx)
 
 	ImGui::Text("WantCaptureMouse %d  GizmoOver %d  GizmoUsing %d",
 		io.WantCaptureMouse, ImGuizmo::IsOver(), ImGuizmo::IsUsing());
+
+	if (ImGui::TreeNodeEx("GPU (ms)", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		for (const auto& r : ctx.renderer.Profiler().Results())
+		{
+			ImGui::Indent(float(r.depth) * 12.0f);
+			ImGui::Text("%-14s %6.3f  (%6.3f)", ToUtf8(r.name).c_str(), r.avgMs, r.ms);
+			ImGui::Unindent(float(r.depth) * 12.0f);
+		}
+		ImGui::TreePop();
+	}
 }
 
 void EditorUI::DrawOutliner(EditorContext& ctx)

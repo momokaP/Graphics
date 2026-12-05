@@ -30,7 +30,7 @@ void Renderer::Init(const Desc& desc)
 
     // 셰이더 모델 확인: 지원 안 하면 PSO 생성의 알 수 없는 실패 대신 여기서 명확하게 멈춤
     if (m_gfx.GetCaps().highestShaderModel < kRequiredShaderModel)
-        throw std::runtime_error("This GPU/dirver does not support Shader Model 6.6. Update the GPU driver.");
+        throw std::runtime_error("This GPU/driver does not support Shader Model 6.6. Update the GPU driver.");
 
     ID3D12Device* device = m_gfx.Device();
 
@@ -74,6 +74,8 @@ void Renderer::Init(const Desc& desc)
     m_shaderCompiler.Init(Paths::ShaderSourceDir(), Paths::ExeDir() / L"ShaderCache");
 
     CreateRootSignature();
+
+    m_profiler.Init(device, m_gfx.Queue(), kFrameCount);
 
     // 패스 초기화 (스카이박스 메시처럼 업로드가 필요한 리소스 포함)
     UploadResources([&](DirectX::ResourceUploadBatch& upload)
@@ -156,6 +158,7 @@ void Renderer::Render(const RenderScene& scene)
     }
 
     ResolvePick(); // 이 슬롯에 2프레임 전 기록한 복사가 있으면 읽음
+    m_profiler.ReadResults(m_frameIndex);
     RecordFrame(scene);
 
     ID3D12CommandList* lists[] = { m_commandList.Get() };
@@ -181,6 +184,7 @@ void Renderer::RecordFrame(const RenderScene& scene)
     ThrowIfFailed(frame.allocator->Reset());
     ThrowIfFailed(m_commandList->Reset(frame.allocator.Get(), nullptr));
     m_uploadAlloc.BeginFrame(m_frameIndex);
+    m_profiler.BeginFrame(m_frameIndex);
 
     ID3D12GraphicsCommandList* cmd = m_commandList.Get();
 
@@ -192,17 +196,18 @@ void Renderer::RecordFrame(const RenderScene& scene)
     targets.width = m_width;
     targets.height = m_height;
 
-    RenderContext ctx{ cmd, &m_uploadAlloc, &scene, &targets };
+    RenderContext ctx{ cmd, &m_uploadAlloc, &scene, &targets, &m_profiler };
 
     // [임시] 타임라인에서 프레임 구분용. 이 프레임이 받을 fence 값 = 현재 마지막 Signal + 1
     wchar_t frameName[32];
     swprintf_s(frameName, L"Frame %llu", m_gfx.NextFenceValue());
     {
         GpuMarker frameMarker(cmd, frameName);
+        GpuScope frameScope(cmd, &m_profiler, L"Frame");
 
         auto run = [&](RenderPass& pass)
             {
-                GpuMarker marker(cmd, pass.Name());
+                GpuScope scope(cmd, &m_profiler, pass.Name());
                 pass.Execute(ctx);
             };
 
@@ -218,7 +223,8 @@ void Renderer::RecordFrame(const RenderScene& scene)
 
         // ════ 씬 (HDR) ════
         {
-            GpuMarker marker(cmd, L"Scene");
+            GpuScope scope(cmd, &m_profiler, L"Scene");
+
             m_sceneColor.Transition(cmd, D3D12_RESOURCE_STATE_RENDER_TARGET);
             cmd->OMSetRenderTargets(1, &m_sceneColor.rtv.cpu, FALSE, &m_depth.dsv.cpu);
             cmd->ClearRenderTargetView(m_sceneColor.rtv.cpu, m_sceneColor.ClearColor(), 0, nullptr);
@@ -233,7 +239,8 @@ void Renderer::RecordFrame(const RenderScene& scene)
 
             if (scene.pickRequested && scene.pickX < m_width && scene.pickY < m_height)
             {
-                GpuMarker marker(cmd, L"Pick");
+                GpuScope scope(cmd, &m_profiler, L"Pick");
+
                 const D3D12_RECT pixel = { LONG(scene.pickX), LONG(scene.pickY),
                                           LONG(scene.pickX) + 1, LONG(scene.pickY) + 1 };
 
@@ -268,6 +275,7 @@ void Renderer::RecordFrame(const RenderScene& scene)
 
         targets.backBuffer->Transition(cmd, D3D12_RESOURCE_STATE_PRESENT);
     }
+    m_profiler.EndFrame(cmd);
     ThrowIfFailed(cmd->Close());
 }
 

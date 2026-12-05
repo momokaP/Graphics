@@ -28,7 +28,7 @@ bool TonemapPass::CreatePipelines(const RenderInitContext& ctx)
         .RenderTarget(ctx.backBufferFormat)
         .DepthFormat(kDepthFormat)                 // 같은 바인딩으로 ImGui가 그려지므로 DSV 포맷을 맞춤
         .Cull(D3D12_CULL_MODE_NONE).DepthTest(false)
-        .Build(ctx.device, L"Tonemap PSO");
+        .TryBuild(ctx.device, L"Tonemap PSO");
     if (!pso)
     {
         ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");

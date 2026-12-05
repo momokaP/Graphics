@@ -32,7 +32,7 @@ bool WireframePass::CreatePipelines(const RenderInitContext& ctx)
         .DepthTest(true, D3D12_COMPARISON_FUNC_LESS_EQUAL)
         .DepthWrite(false)
         .DepthBias(-100, 0.0f)
-        .Build(ctx.device, L"Wireframe PSO");
+        .TryBuild(ctx.device, L"Wireframe PSO");
     if (!pso)
     {
         ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");

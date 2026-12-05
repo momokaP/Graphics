@@ -8,6 +8,7 @@ class DescriptorHeap;
 class Texture;
 class GpuResource;
 class ShaderCompiler;
+class GpuProfiler;
 
 struct RenderScene;
 namespace DirectX { class ResourceUploadBatch; }
@@ -46,4 +47,5 @@ struct RenderContext
     LinearUploadAllocator* upload = nullptr;
     const RenderScene* scene = nullptr;
     RenderTargets* targets = nullptr;
+    GpuProfiler* profiler = nullptr; // 패스 안의 세부 구간용 (예: Bloom의 bright/blur)
 };

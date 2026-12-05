@@ -9,6 +9,7 @@
 #include "RHI/LinearUploadAllocator.h"
 #include "RHI/DeferredReleaseQueue.h"
 #include "RHI/ShaderCompiler.h"
+#include "RHI/GpuProfiler.h"
 
 #include "Renderer/RenderContext.h"
 #include "Renderer/Passes/SkyboxPass.h"
@@ -69,6 +70,8 @@ public:
     ShaderCompiler& Shaders() { return m_shaderCompiler; }
 
     ShaderHotReloader& HotReload() { return m_hotReload; }
+
+    const GpuProfiler& Profiler() const { return m_profiler; }
 
 private:
     void CreateRootSignature();
@@ -134,4 +137,6 @@ private:
     bool BuildPass(RenderPass& pass, const RenderInitContext& ctx);
 
     ShaderHotReloader m_hotReload;
+
+    GpuProfiler m_profiler;
 };
