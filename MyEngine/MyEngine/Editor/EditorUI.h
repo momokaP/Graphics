@@ -1,10 +1,12 @@
 #pragma once
 #include <cstddef>
+#include <directxtk12/SimpleMath.h>
 
 struct Scene;
 class AssetManager;
 struct SceneView;
 class Renderer;
+struct Transform;
 
 // 에디터가 한 프레임 동안 만지는 것들. 소유하지 않고 매 프레임 참조로 받는다.
 struct EditorContext
@@ -38,6 +40,9 @@ private:
 
 	void DrawShaderErrors(EditorContext& ctx);
 
+	void DrawRotationField(Transform& t);
+	void DrawRotationTest(Transform& t);
+
 	int m_selected = -1; // -1 = 선택 없음
 	float m_frameTimes[120] = {}; // 프레임 시간 기록 (원형 버퍼)
 	int m_frameIndex = 0;
@@ -51,4 +56,15 @@ private:
 	float m_snapScale = 0.1f;
 
 	bool m_gpuPicking = true; // true = ID 버퍼, false = AABB 레이
+
+	int m_eulerOwner = -1;
+	DirectX::SimpleMath::Vector3 m_eulerDeg;
+	DirectX::SimpleMath::Quaternion m_eulerSource;
+
+	bool m_spin = false;
+	float m_spinDegPerSec = 45.0f;
+	bool m_lerpTest = false;
+	bool m_lerpNormalize = true;
+	float m_lerpTime = 0.0f;
+	DirectX::SimpleMath::Quaternion m_lerpA, m_lerpB;
 };

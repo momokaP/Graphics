@@ -175,11 +175,10 @@ void EditorUI::DrawInspector(EditorContext& ctx)
 	// ── Transform ──
 	ImGui::SeparatorText("Transform");
 	ImGui::DragFloat3("Position", &e.transform.position.x, 0.01f);
-	Vector3 deg = e.transform.rotation * kRadToDeg;                // 저장은 라디안, 표시는 도
-	if (ImGui::DragFloat3("Rotation", &deg.x, 0.5f))
-		e.transform.rotation = deg / kRadToDeg;
-	ImGui::DragFloat3("Scale", &e.transform.scale.x, 0.01f, 0.001f, 100.0f);   // 0 방지 (노멀 행렬)
+	DrawRotationField(e.transform);
+	ImGui::DragFloat3("Scale", &e.transform.scale.x, 0.01f, 0.001f, 100.0f);
 	if (ImGui::Button("Reset Transform")) e.transform = Transform{};
+	if (ImGui::TreeNode("Rotation Test")) { DrawRotationTest(e.transform); ImGui::TreePop(); }
 
 	// ── Mesh ──
 	ImGui::SeparatorText("Mesh");
@@ -363,7 +362,10 @@ void EditorUI::DrawGizmo(EditorContext& ctx)
 	switch (op)
 	{
 	case ImGuizmo::TRANSLATE: e.transform.position = t; break;
-	case ImGuizmo::ROTATE: e.transform.rotation = q.ToEuler(); break;
+	case ImGuizmo::ROTATE:
+		q.Normalize();
+		e.transform.rotation = q;
+		break;
 	case ImGuizmo::SCALE: e.transform.scale = s; break;
 	default: break;
 	}
@@ -432,4 +434,57 @@ void EditorUI::DrawShaderErrors(EditorContext& ctx)
 		}
 	}
 	ImGui::End();
+}
+
+void EditorUI::DrawRotationField(Transform& t)
+{
+	if (m_eulerOwner != m_selected || !(t.rotation == m_eulerSource))
+	{
+		m_eulerOwner = m_selected;
+		m_eulerSource = t.rotation;
+		m_eulerDeg = t.EulerRadians() * kRadToDeg;
+	}
+
+	if (ImGui::DragFloat3("Rotation", &m_eulerDeg.x, 0.5f))
+	{
+		t.SetEulerRadians(m_eulerDeg / kRadToDeg);
+		m_eulerSource = t.rotation;
+	}
+
+	ImGui::TextDisabled("q = (%.3f, %.3f, %.3f, %.3f)  |q| = %.5f",
+		t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w, t.rotation.Length());
+}
+
+void EditorUI::DrawRotationTest(Transform& t)
+{
+	const float dt = ImGui::GetIO().DeltaTime;
+
+	// ── 1) 월드 Y축 회전 누적 ──
+	ImGui::Checkbox("Spin (world Y)", &m_spin);
+	ImGui::SameLine(); ImGui::SetNextItemWidth(80.0f);
+	ImGui::DragFloat("deg/s", &m_spinDegPerSec, 1.0f);
+	if (m_spin)
+	{
+		const Quaternion dq = Quaternion::CreateFromAxisAngle(Vector3::UnitY, m_spinDegPerSec / kRadToDeg * dt);
+		t.rotation = t.rotation * dq;   // 기존 회전 뒤에 월드 축 회전 (행벡터 규약: 왼쪽부터 적용)
+		t.rotation.Normalize();
+	}
+
+	// ── 2) 두 회전 사이 보간 ──
+	if (ImGui::Checkbox("Lerp A -> B", &m_lerpTest) && m_lerpTest)
+	{
+		m_lerpA = t.rotation;
+		m_lerpB = t.rotation * Quaternion::CreateFromAxisAngle(Vector3::UnitY, DirectX::XMConvertToRadians(150.0f));
+		m_lerpTime = 0.0f;
+	}
+	ImGui::SameLine();
+	ImGui::Checkbox("Normalize", &m_lerpNormalize);
+	if (m_lerpTest)
+	{
+		m_lerpTime += dt;
+		const float s = 0.5f - 0.5f * cosf(m_lerpTime);    // 0 → 1 → 0 왕복
+		Quaternion q = m_lerpA * (1.0f - s) + m_lerpB * s; // 성분별 선형 보간 (nlerp의 lerp 부분)
+		if (m_lerpNormalize) q.Normalize();                // 정규화하면 nlerp
+		t.rotation = q;
+	}
 }

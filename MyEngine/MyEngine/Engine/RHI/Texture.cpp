@@ -59,7 +59,7 @@ bool Texture::LoadWIC(ID3D12Device* device, DirectX::ResourceUploadBatch& upload
 {
     HRESULT hr = DirectX::CreateWICTextureFromFileEx(device, upload, path.c_str(), 0,
         D3D12_RESOURCE_FLAG_NONE,
-        srgb ? DirectX::WIC_LOADER_FORCE_SRGB : DirectX::WIC_LOADER_DEFAULT,
+        srgb ? DirectX::WIC_LOADER_FORCE_SRGB : DirectX::WIC_LOADER_IGNORE_SRGB,
         m_resource.ReleaseAndGetAddressOf());
     if (FAILED(hr)) return false;            // 모델 텍스처는 없을 수도 있으니 예외 대신 false
 

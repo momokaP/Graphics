@@ -36,6 +36,7 @@ private:
 	// 헤더에서 전역 using을 쓰지 않도록 클래스 안에서만 별칭
 	using Matrix  = DirectX::SimpleMath::Matrix;
 	using Vector3 = DirectX::SimpleMath::Vector3;
+	using Quaternion = DirectX::SimpleMath::Quaternion;
 
 	void LoadAssets();
 	void InitGUI();

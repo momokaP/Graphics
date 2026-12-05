@@ -37,6 +37,7 @@ void SandboxApp::LoadAssets()
 	m_assets.Init(m_renderer.Device(), &m_renderer.SrvHeap());
 
 	MeshHandle box, sphere, ground;
+
 	m_renderer.UploadResources([&](DirectX::ResourceUploadBatch& up)
 		{
 			m_assets.SetDefaultTexture(m_assets.LoadTexture(up, Paths::Asset(L"Textures/kotone.png"), true));
@@ -82,7 +83,7 @@ void SandboxApp::LoadAssets()
 
 	Transform tGround;
 	tGround.position = { 0.0f, -0.5f, 0.0f };
-	tGround.rotation.x = DirectX::XM_PIDIV2;
+	tGround.rotation = Quaternion::CreateFromAxisAngle(Vector3::UnitX, DirectX::XM_PIDIV2);  // X축 90도
 	tGround.scale = Vector3(3.0f);
 	m_scene.Add("Ground", ground, matte, tGround);
 	// MakeSquare가 XY 평면이면 X축 90도로 눕힘. 방향이 반대면 -XM_PIDIV2
