@@ -304,6 +304,8 @@
       <Filter>Assets\Shaders</Filter>
     </None>
     <None Include="Engine\Shaders\WireFramePixelShader.hlsl" />
+    <None Include="Engine\Shaders\Pbr.hlsli" />
+    <None Include="Engine\Shaders\Toon.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />

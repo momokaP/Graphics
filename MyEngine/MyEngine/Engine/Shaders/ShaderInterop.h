@@ -33,6 +33,12 @@ namespace hlsl
 #define NUM_POINT_LIGHTS 1
 #define NUM_SPOT_LIGHTS  1
 
+#define MAT_TEX_BASECOLOR 0x1u
+#define MAT_RIM_SMOOTHSTEP   0x80000000u
+
+#define SHADING_PBR   0u
+#define SHADING_TOON  1u
+
 INTEROP_BEGIN
 
 struct Light                        // 48 B
@@ -60,13 +66,19 @@ struct ObjectConstants              // 128 B
 };
 
 // b2: 머티리얼마다
-struct MaterialConstants            // 80 B
+struct MaterialConstants            // 64 B
 {
-    float3 ambient;     float shininess;
-    float3 diffuse;     uint  useTexture;
-    float3 specular;    float rimPower;
-    float3 fresnelR0;   float rimStrength;
-    float3 rimColor;    uint  useSmoothstep;
+    float3 baseColor;
+    float metallic;
+    float3 emissive;
+    float roughness;
+    float ao;
+    uint textureFlags;
+   
+    uint   shadingModel;
+    float rimStrength;
+    float3 rimColor;
+    float rimPower;
 };
 
 // b3: 패스 파라미터 (루트 상수 8개 = 32 B)
@@ -101,8 +113,10 @@ namespace hlsl
     static_assert(offsetof(FrameConstants, lights) == 208, "lights 배열은 16B 경계에서 시작해야 함");
     static_assert(sizeof(FrameConstants) == 352, "FrameConstants layout");
     static_assert(sizeof(ObjectConstants) == 128, "ObjectConstants layout");
-    static_assert(offsetof(MaterialConstants, rimColor) == 64, "MaterialConstants layout");
-    static_assert(sizeof(MaterialConstants) == 80, "MaterialConstants layout");
+    static_assert(sizeof(MaterialConstants) == 64, "MaterialConstants layout");
+    static_assert(offsetof(MaterialConstants, emissive) == 16, "MaterialConstants layout");
+    static_assert(offsetof(MaterialConstants, ao) == 32, "MaterialConstants layout");
+    static_assert(offsetof(MaterialConstants, rimColor) == 48, "MaterialConstants layout");
     static_assert(sizeof(PostConstants) == 32, "PostConstants: 루트 상수 8개");
     static_assert(sizeof(DebugConstants) == 32, "DebugConstants: 루트 상수 8개");
     static_assert(offsetof(DebugConstants, objectId) == 24, "IdPass 루트 상수 오프셋");
@@ -120,12 +134,16 @@ namespace hlsl
     inline MaterialConstants DefaultMaterial()
     {
         MaterialConstants m{};
-        m.ambient = float3(0.0f);  m.shininess = 1.0f;
-        m.diffuse = float3(0.5f);  m.useTexture = 0;
-        m.specular = float3(0.5f);  m.rimPower = 1.0f;
-        m.fresnelR0 = float3(1.0f, 0.71f, 0.29f);   // Gold
+        m.baseColor = float3(0.8f);
+        m.metallic = 0.0f;
+        m.emissive = float3(0.0f);
+        m.roughness = 0.5f;
+        m.ao = 1.0f;
+        m.textureFlags = 0;
+        m.shadingModel = SHADING_PBR;
         m.rimStrength = 0.0f;
-        m.rimColor = float3(1.0f);  m.useSmoothstep = 0;
+        m.rimColor = float3(1.0f);
+        m.rimPower = 3.0f;
         return m;
     }
 

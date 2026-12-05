@@ -53,22 +53,22 @@ void SandboxApp::LoadAssets()
 		});
 	m_assets.FinalizeUploads();      // 업로드가 끝난 뒤 SRV 생성
 
-	Material texturedMat{ "Textured" };
-	texturedMat.params.useTexture = 1;
-	texturedMat.params.diffuse = Vector3(0.8f);
-	texturedMat.params.specular = Vector3(0.2f);
+	Material  texturedMat{ "Textured" };
+	texturedMat.params.baseColor = Vector3(1.0f);
+	texturedMat.params.roughness = 0.6f;
+	texturedMat.params.textureFlags = MAT_TEX_BASECOLOR;
 	const MaterialHandle textured = m_assets.CreateMaterial(texturedMat);
 
 
-	Material shinyMat{ "Shiny" };
-	shinyMat.params.diffuse = Vector3(0.9f, 0.3f, 0.2f);
-	shinyMat.params.specular = Vector3(1.0f);
-	shinyMat.params.shininess = 128.0f;
+	Material shinyMat{ "Gold" };                          // "Shiny" → 금속 예시
+	shinyMat.params.baseColor = Vector3(1.0f, 0.71f, 0.29f);   // 금의 F0
+	shinyMat.params.metallic = 1.0f;
+	shinyMat.params.roughness = 0.25f;
 	const MaterialHandle shiny = m_assets.CreateMaterial(shinyMat);
 
-	Material matteMat("Matte");
-	matteMat.params.diffuse = Vector3(0.5f);
-	matteMat.params.specular = Vector3(0.0f);
+	Material matteMat{ "Matte" };
+	matteMat.params.baseColor = Vector3(0.5f);
+	matteMat.params.roughness = 0.9f;
 	const MaterialHandle matte = m_assets.CreateMaterial(matteMat);
 
 	Transform tBox;
@@ -87,6 +87,24 @@ void SandboxApp::LoadAssets()
 	tGround.scale = Vector3(3.0f);
 	m_scene.Add("Ground", ground, matte, tGround);
 	// MakeSquare가 XY 평면이면 X축 90도로 눕힘. 방향이 반대면 -XM_PIDIV2
+
+	constexpr bool kSpawnPbrGrid = true;
+	if (kSpawnPbrGrid)
+	{
+		for (int row = 0; row < 2; ++row)              // 0: 비금속, 1: 금속
+			for (int col = 0; col < 7; ++col)
+			{
+				Material m{ "PBR " + std::to_string(row) + "-" + std::to_string(col) };
+				m.params.baseColor = (row == 0) ? Vector3(0.8f, 0.1f, 0.1f) : Vector3(1.0f, 0.71f, 0.29f);
+				m.params.metallic = float(row);
+				m.params.roughness = float(col) / 6.0f;   // 0, 1/6, ..., 1 (셰이더가 0.045로 하한)
+
+				Transform t;
+				t.position = { -1.8f + col * 0.6f, 1.2f - row * 0.6f, 2.0f };
+				t.scale = Vector3(0.25f);
+				m_scene.Add(m.name, sphere, m_assets.CreateMaterial(m), t);
+			}
+	}
 }
 
 void SandboxApp::InitGUI()

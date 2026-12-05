@@ -232,20 +232,24 @@ void EditorUI::DrawInspector(EditorContext& ctx)
 
 	Material& mat = ctx.assets.EditMaterial(e.material);
 	auto& p = mat.params;
-	ImGui::ColorEdit3("Diffuse", &p.diffuse.x);
-	ImGui::ColorEdit3("Specular", &p.specular.x);
-	ImGui::SliderFloat("Shininess", &p.shininess, 1.0f, 256.0f);
-	bool useTex = p.useTexture != 0;
-	if (ImGui::Checkbox("Use Texture", &useTex)) p.useTexture = useTex ? 1u : 0u;
+	ImGui::ColorEdit3("Base Color", &p.baseColor.x);
+	ImGui::SliderFloat("Metallic", &p.metallic, 0.0f, 1.0f);
+	ImGui::SliderFloat("Roughness", &p.roughness, 0.0f, 1.0f);
+	ImGui::SliderFloat("AO", &p.ao, 0.0f, 1.0f);
+	ImGui::ColorEdit3("Emissive", &p.emissive.x, ImGuiColorEditFlags_HDR | ImGuiColorEditFlags_Float);   // 1 초과 허용
+	
+	bool useTex = (p.textureFlags & MAT_TEX_BASECOLOR) != 0;
+	if (ImGui::Checkbox("Base Color Texture", &useTex))
+		p.textureFlags = useTex ? (p.textureFlags | MAT_TEX_BASECOLOR) : (p.textureFlags & ~MAT_TEX_BASECOLOR);
 
-	if (ImGui::TreeNode("Rim / Fresnel"))
+	if (ImGui::TreeNode("Rim"))
 	{
 		ImGui::SliderFloat("Rim Strength", &p.rimStrength, 0.0f, 10.0f);
-		ImGui::SliderFloat("Rim Power", &p.rimPower, 0.01f, 10.0f);
+		ImGui::SliderFloat("Rim Power", &p.rimPower, 0.5f, 16.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
 		ImGui::ColorEdit3("Rim Color", &p.rimColor.x);
-		bool smooth = p.useSmoothstep != 0;
-		if (ImGui::Checkbox("Use Smoothstep", &smooth)) p.useSmoothstep = smooth ? 1u : 0u;
-		ImGui::SliderFloat3("Fresnel R0", &p.fresnelR0.x, 0.0f, 1.0f);
+		bool smooth = (p.textureFlags & MAT_RIM_SMOOTHSTEP) != 0;
+		if (ImGui::Checkbox("Use Smoothstep", &smooth))
+			p.textureFlags = smooth ? (p.textureFlags | MAT_RIM_SMOOTHSTEP) : (p.textureFlags & ~MAT_RIM_SMOOTHSTEP);
 		ImGui::TreePop();
 	}
 }
@@ -282,11 +286,19 @@ void EditorUI::DrawSceneSettings(EditorContext& ctx)
 	ImGui::RadioButton("Directional", &s.lightType, 0); ImGui::SameLine();
 	ImGui::RadioButton("Point", &s.lightType, 1);       ImGui::SameLine();
 	ImGui::RadioButton("Spot", &s.lightType, 2);
-	ImGui::SliderFloat3("Strength", &s.light.strength.x, 0.0f, 5.0f);
-	ImGui::SliderFloat3("Position##light", &s.light.position.x, -5.0f, 5.0f);
-	ImGui::SliderFloat("FallOff Start", &s.light.fallOffStart, 0.0f, 5.0f);
-	ImGui::SliderFloat("FallOff End", &s.light.fallOffEnd, 0.0f, 10.0f);
-	ImGui::SliderFloat("Spot Power", &s.light.spotPower, 1.0f, 512.0f);
+	
+	const bool isDir = s.lightType == 0, isSpot = s.lightType == 2;
+	ImGui::SliderFloat3("Strength", &s.light.strength.x, 0.0f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+	if (!isDir)
+	{
+		ImGui::SliderFloat3("Position##light", &s.light.position.x, -5.0f, 5.0f);
+		ImGui::SliderFloat("Radius", &s.light.fallOffEnd, 0.1f, 20.0f);     // 이제 의미가 '감쇠 반경'
+	}
+	if (isDir || isSpot)
+		if (ImGui::SliderFloat3("Direction", &s.light.direction.x, -1.0f, 1.0f))
+			if (s.light.direction.LengthSquared() > 1e-6f) s.light.direction.Normalize();
+	if (isSpot)
+		ImGui::SliderFloat("Spot Power", &s.light.spotPower, 1.0f, 512.0f);
 
 	ImGui::SeparatorText("Post Process");
 	ImGui::SliderFloat("Exposure", &s.post.exposure, 0.1f, 5.0f);

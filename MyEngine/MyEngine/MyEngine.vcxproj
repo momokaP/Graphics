@@ -248,7 +248,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Engine\Shaders\Bindings.hlsli" />
+    <None Include="Engine\Shaders\Pbr.hlsli" />
     <None Include="Engine\Shaders\SceneCommon.hlsli" />
+    <None Include="Engine\Shaders\Toon.hlsli" />
     <None Include="imgui.ini" />
     <None Include="packages.config" />
     <None Include="Engine\Shaders\PostCommon.hlsli" />

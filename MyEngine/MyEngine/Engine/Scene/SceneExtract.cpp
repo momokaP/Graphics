@@ -17,8 +17,10 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.frame.eyeWorld = scene.camera.Position();
 
 	// ── 프레임 상수: 조명 (선택한 1개만 켬) ──
+	hlsl::Light off = hlsl::DefaultLight();
+	off.strength = hlsl::float3(0.0f);
 	for (size_t i = 0; i < std::size(out.frame.lights); ++i)
-		out.frame.lights[i] = (i == size_t(scene.lightType)) ? scene.light : hlsl::Light();
+		out.frame.lights[i] = (i == size_t(scene.lightType)) ? scene.light : off;
 
 	// ── Draw 목록 ──
 	out.draws.clear();
