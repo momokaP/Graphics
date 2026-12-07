@@ -165,6 +165,7 @@
     <ClCompile Include="Editor\EditorUI.cpp" />
     <ClCompile Include="Engine\Assets\AssetManager.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\BloomPass.cpp" />
+    <ClCompile Include="Engine\Renderer\Passes\BrdfLutPass.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\ForwardPass.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\IdPass.cpp" />
     <ClCompile Include="Engine\Renderer\Passes\SkyboxPass.cpp" />
@@ -205,6 +206,7 @@
     <ClInclude Include="Engine\Assets\AssetManager.h" />
     <ClInclude Include="Engine\Renderer\GpuMarker.h" />
     <ClInclude Include="Engine\Renderer\Passes\BloomPass.h" />
+    <ClInclude Include="Engine\Renderer\Passes\BrdfLutPass.h" />
     <ClInclude Include="Engine\Renderer\Passes\ForwardPass.h" />
     <ClInclude Include="Engine\Renderer\Passes\IdPass.h" />
     <ClInclude Include="Engine\Renderer\Passes\SkyboxPass.h" />
@@ -358,6 +360,19 @@
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Engine\Shaders\BrdfLutCS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.1</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">5.1</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">5.1</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.1</ShaderModel>
+      <FileType>Document</FileType>
+    </None>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

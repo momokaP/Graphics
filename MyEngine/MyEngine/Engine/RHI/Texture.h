@@ -29,7 +29,10 @@ public:
     const float* ClearColor() const { return m_clearColor; }
     bool IsCube() const { return m_isCube; }
 
-    DescriptorHandle srv, rtv, dsv;
+    void CreateUavTexture(ID3D12Device* device, DescriptorHeap& srvHeap,
+        UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name);
+
+    DescriptorHandle srv, rtv, dsv, uav;
 
 private:
     void WriteSrv(ID3D12Device* device);

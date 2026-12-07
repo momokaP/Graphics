@@ -39,6 +39,11 @@ namespace hlsl
 #define SHADING_PBR   0u
 #define SHADING_TOON  1u
 
+#define IBL_LUT          0x1u    
+#define IBL_MULTISCATTER 0x2u
+#define IBL_DIFFUSE      0x4u
+#define IBL_SPECULAR     0x8u
+
 INTEROP_BEGIN
 
 struct Light                        // 48 B
@@ -54,7 +59,7 @@ struct FrameConstants               // 352 B
     float4x4 view;
     float4x4 proj;
     float4x4 viewProj;
-    float3   eyeWorld;   float _pad0;
+    float3   eyeWorld;   uint iblFlags;
     Light    lights[MAX_LIGHTS];
 };
 

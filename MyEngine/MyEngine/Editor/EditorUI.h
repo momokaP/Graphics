@@ -67,4 +67,6 @@ private:
 	bool m_lerpNormalize = true;
 	float m_lerpTime = 0.0f;
 	DirectX::SimpleMath::Quaternion m_lerpA, m_lerpB;
+
+	bool m_lutEveryFrame = false;
 };

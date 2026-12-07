@@ -17,6 +17,7 @@ ConstantBuffer<DebugConstants> g_debug : register(b4); // 루트 상수도 셰�
 TextureCube g_envMap : register(t4);
 TextureCube g_irradianceMap : register(t5);
 TextureCube g_specularMap : register(t6);
+Texture2D<float2> g_brdfLut : register(t7);
 
 SamplerState g_pointClamp : register(s0);
 SamplerState g_linearClamp : register(s1);

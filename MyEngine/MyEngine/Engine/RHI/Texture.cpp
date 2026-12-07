@@ -86,6 +86,28 @@ void Texture::CreateSrv(ID3D12Device* device, DescriptorHeap& srvHeap)
     WriteSrv(device);
 }
 
+void Texture::CreateUavTexture(ID3D12Device* device, DescriptorHeap& srvHeap, UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name)
+{
+    auto heap = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
+    auto desc = CD3DX12_RESOURCE_DESC::Tex2D(format, width, height, 1, 1, 1, 0,
+        D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+
+    m_state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    ThrowIfFailed(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_state,
+        nullptr, IID_PPV_ARGS(m_resource.ReleaseAndGetAddressOf())));
+    SetName(name);
+    m_isCube = false;
+
+    if (!srv.IsValid()) srv = srvHeap.Allocate();
+    if (!uav.IsValid()) uav = srvHeap.Allocate();
+    WriteSrv(device);
+
+    D3D12_UNORDERED_ACCESS_VIEW_DESC u = {};
+    u.Format = format;
+    u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+    device->CreateUnorderedAccessView(m_resource.Get(), nullptr, &u, uav.cpu);
+}
+
 void Texture::WriteSrv(ID3D12Device* device)
 {
     const D3D12_RESOURCE_DESC d = m_resource->GetDesc();

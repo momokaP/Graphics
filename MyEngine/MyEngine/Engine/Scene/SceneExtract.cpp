@@ -15,6 +15,7 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.frame.proj = p;
 	out.frame.viewProj = v * p;
 	out.frame.eyeWorld = scene.camera.Position();
+	out.frame.iblFlags = view.iblFlags;
 
 	// ── 프레임 상수: 조명 (선택한 1개만 켬) ──
 	hlsl::Light off = hlsl::DefaultLight();

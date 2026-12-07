@@ -1,5 +1,5 @@
-#include <algorithm>
 #include "stdafx.h"
+#include <algorithm>
 #include "Renderer/RenderTypes.h"
 #include "Renderer/RenderScene.h"
 #include "RHI/PipelineBuilder.h"

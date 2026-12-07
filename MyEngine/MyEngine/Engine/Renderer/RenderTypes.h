@@ -17,6 +17,7 @@ enum RootParam : UINT
     RP_EnvMap,           // t4  전역
     RP_Irradiance,       // t5  전역
     RP_Specular,         // t6  전역
+    RP_BrdfLut,
     RP_Count
 };
 

@@ -81,6 +81,7 @@ void Renderer::Init(const Desc& desc)
     UploadResources([&](DirectX::ResourceUploadBatch& upload)
         {
             RenderInitContext ctx = MakeInitContext(&upload);
+            m_brdfLutPass.Init(ctx);
             m_skyboxPass.Init(ctx);
             m_forwardPass.Init(ctx);
             m_wireframePass.Init(ctx);
@@ -215,10 +216,15 @@ void Renderer::RecordFrame(const RenderScene& scene)
         cmd->SetGraphicsRootSignature(m_rootSignature.Get());
         ID3D12DescriptorHeap* heaps[] = { m_srvHeap.Heap() };
         cmd->SetDescriptorHeaps(_countof(heaps), heaps);
+        
+        if (m_brdfLutPass.NeedsUpdate())
+            run(m_brdfLutPass);
+        
         cmd->SetGraphicsRootConstantBufferView(RP_Frame, m_uploadAlloc.Push(scene.frame));
         cmd->SetGraphicsRootDescriptorTable(RP_EnvMap, scene.envMap->srv.gpu);
         cmd->SetGraphicsRootDescriptorTable(RP_Irradiance, scene.irradianceMap->srv.gpu);
         cmd->SetGraphicsRootDescriptorTable(RP_Specular, scene.specularMap->srv.gpu);
+        cmd->SetGraphicsRootDescriptorTable(RP_BrdfLut, m_brdfLutPass.Lut().srv.gpu);
         cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
         // ════ 씬 (HDR) ════
@@ -373,7 +379,7 @@ bool Renderer::CreateAllPipelines()
 
 std::vector<RenderPass*> Renderer::AllPasses()
 {
-    return { &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass };
+    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass };
 }
 
 bool Renderer::BuildPass(RenderPass& pass, const RenderInitContext& ctx)
@@ -475,6 +481,7 @@ void Renderer::CreateRootSignature()
         .Table(SRV, 1, 4, PS, STATIC)                   // RP_EnvMap
         .Table(SRV, 1, 5, PS, STATIC)                   // RP_Irradiance
         .Table(SRV, 1, 6, PS, STATIC)                   // RP_Specular
+        .Table(SRV, 1, 7, PS, STATIC)                   // RP_BrdfLut
         .StaticSampler(PointClamp(0))
         .StaticSampler(LinearClamp(1))
         .StaticSampler(LinearWrap(2))

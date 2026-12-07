@@ -129,6 +129,9 @@
     <ClCompile Include="Engine\RHI\GpuProfiler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Renderer\Passes\BrdfLutPass.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h">
@@ -272,6 +275,9 @@
     <ClInclude Include="Engine\RHI\GpuProfiler.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Renderer\Passes\BrdfLutPass.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
@@ -306,6 +312,7 @@
     <None Include="Engine\Shaders\WireFramePixelShader.hlsl" />
     <None Include="Engine\Shaders\Pbr.hlsli" />
     <None Include="Engine\Shaders\Toon.hlsli" />
+    <None Include="Engine\Shaders\BrdfLutCS.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />

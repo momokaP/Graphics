@@ -19,6 +19,8 @@ struct SceneView
 	// 에디터가 이번 프레임에 채움 (매 프레임 초기화)
 	bool pickRequested = false;
 	uint32_t pickX = 0, pickY = 0;
+
+	uint32_t iblFlags = IBL_LUT | IBL_DIFFUSE | IBL_SPECULAR;
 };
 
 // Scene + Assets → RenderScene (렌더러 입력 스냅샷)

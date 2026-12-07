@@ -1,6 +1,6 @@
+#include "stdafx.h"
 #include "Renderer/Passes/SkyboxPass.h"
 #include "GeometryGenerator.h"
-#include "stdafx.h"
 #include "Renderer/RenderTypes.h"
 #include "Renderer/RenderScene.h"
 #include "RHI/PipelineBuilder.h"

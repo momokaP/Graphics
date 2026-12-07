@@ -33,3 +33,6 @@ public:
 private:
     D3D12_GRAPHICS_PIPELINE_STATE_DESC m_desc = {};
 };
+
+Microsoft::WRL::ComPtr<ID3D12PipelineState> TryBuildCompute(ID3D12Device* device,
+    ID3D12RootSignature* rootSignature, const std::vector<uint8_t>& cs, const wchar_t* name);

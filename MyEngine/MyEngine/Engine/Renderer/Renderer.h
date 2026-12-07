@@ -19,6 +19,7 @@
 #include "Renderer/Passes/TonemapPass.h"
 #include "Renderer/Passes/UIPass.h"
 #include "Renderer/Passes/IdPass.h"
+#include "Renderer/Passes/BrdfLutPass.h"
 #include "Renderer/ShaderHotReloader.h"
 
 struct RenderScene;
@@ -73,6 +74,9 @@ public:
 
     const GpuProfiler& Profiler() const { return m_profiler; }
 
+    const Texture& BrdfLut() const { return m_brdfLutPass.Lut(); }
+    void RegenerateBrdfLut() { m_brdfLutPass.Invalidate(); }
+
 private:
     void CreateRootSignature();
     void CreateSizeDependentTargets(UINT width, UINT height);
@@ -113,6 +117,7 @@ private:
     uint32_t m_pickResult = 0;
 
     // 패스 (실행 순서대로 선언)
+    BrdfLutPass m_brdfLutPass;
     SkyboxPass  m_skyboxPass;
     ForwardPass m_forwardPass;
     WireframePass m_wireframePass;

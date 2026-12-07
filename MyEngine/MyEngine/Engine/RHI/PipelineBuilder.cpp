@@ -97,3 +97,16 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> PipelineBuilder::TryBuild(ID3D12Devi
     pso->SetName(name);
     return pso;
 }
+
+Microsoft::WRL::ComPtr<ID3D12PipelineState> TryBuildCompute(ID3D12Device* device, ID3D12RootSignature* rootSignature, const std::vector<uint8_t>& cs, const wchar_t* name)
+{
+    D3D12_COMPUTE_PIPELINE_STATE_DESC d = {};
+    d.pRootSignature = rootSignature;
+    d.CS = { cs.data(), cs.size() };
+
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> pso;
+    if (FAILED(device->CreateComputePipelineState(&d, IID_PPV_ARGS(&pso))))
+        return nullptr;
+    pso->SetName(name);
+    return pso;
+}

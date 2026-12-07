@@ -325,6 +325,24 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 	if (!ctx.renderer.IsTearingSupported())
 		ImGui::TextDisabled("(tearing not supported)");
 	if (ImGui::Button("Reload Shaders (F5)")) ctx.renderer.RequestShaderReload();
+
+	if (ImGui::TreeNode("IBL"))
+	{
+		ImGui::CheckboxFlags("BRDF LUT (split-sum)", &ctx.view.iblFlags, IBL_LUT);
+		ImGui::CheckboxFlags("Multi-scatter", &ctx.view.iblFlags, IBL_MULTISCATTER);
+		ImGui::CheckboxFlags("Diffuse", &ctx.view.iblFlags, IBL_DIFFUSE);  ImGui::SameLine();
+		ImGui::CheckboxFlags("Specular", &ctx.view.iblFlags, IBL_SPECULAR);
+
+		// LUT 미리보기: 같은 shader-visible 힙이라 GPU 핸들을 그대로 넘기면 됨
+		ImGui::Image((ImTextureID)ctx.renderer.BrdfLut().srv.gpu.ptr, ImVec2(160, 160));
+		ImGui::TextDisabled("x: N.V  y: roughness (top = smooth)");
+
+		if (ImGui::Button("Regenerate LUT")) ctx.renderer.RegenerateBrdfLut();
+		ImGui::SameLine();
+		ImGui::Checkbox("Every frame", &m_lutEveryFrame);       // 비용 측정용 (EditorUI 멤버 bool)
+		if (m_lutEveryFrame) ctx.renderer.RegenerateBrdfLut();
+		ImGui::TreePop();
+	}
 }
 
 void EditorUI::DrawGizmoToolbar()

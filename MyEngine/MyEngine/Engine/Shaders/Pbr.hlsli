@@ -67,4 +67,27 @@ float DistanceAttenuation(float d, float radius)
     return (window * window) / (d * d + 1.0);
 }
 
+// 저불일치(low-discrepancy) 수열: 무작위보다 고르게 퍼져 적은 샘플로 빨리 수렴
+float2 Hammersley(uint i, uint count)
+{
+    return float2(float(i) / float(count), reversebits(i) * 2.3283064365386963e-10); // 비트 뒤집기 / 2^32
+}
+
+// GGX 분포에 비례하게 하프 벡터 H를 뽑음 (탄젠트 공간, N = +Z)
+float3 ImportanceSampleGGX(float2 Xi, float roughness)
+{
+    float a = roughness * roughness;
+    float phi = 2.0 * PI * Xi.x;
+    float cosTheta = sqrt((1.0 - Xi.y) / (1.0 + (a * a - 1.0) * Xi.y));
+    float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+    return float3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
+}
+
+// IBL용 Smith G: k = α/2
+float G_SmithIBL(float NdotV, float NdotL, float roughness)
+{
+    float k = (roughness * roughness) / 2.0;
+    return G1_SchlickGGX(NdotV, k) * G1_SchlickGGX(NdotL, k);
+}
+
 #endif 
