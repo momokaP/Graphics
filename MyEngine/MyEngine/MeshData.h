@@ -11,4 +11,5 @@ struct MeshData {
     std::vector<Vertex>   vertices;
     std::vector<uint32_t> indices;
     std::filesystem::path albedoTexturePath;
+    bool hasTangents = false;
 };

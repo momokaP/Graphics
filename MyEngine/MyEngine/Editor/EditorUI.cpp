@@ -238,9 +238,28 @@ void EditorUI::DrawInspector(EditorContext& ctx)
 	ImGui::SliderFloat("AO", &p.ao, 0.0f, 1.0f);
 	ImGui::ColorEdit3("Emissive", &p.emissive.x, ImGuiColorEditFlags_HDR | ImGuiColorEditFlags_Float);   // 1 초과 허용
 	
-	bool useTex = (p.textureFlags & MAT_TEX_BASECOLOR) != 0;
-	if (ImGui::Checkbox("Base Color Texture", &useTex))
-		p.textureFlags = useTex ? (p.textureFlags | MAT_TEX_BASECOLOR) : (p.textureFlags & ~MAT_TEX_BASECOLOR);
+	if (ImGui::TreeNode("Textures"))
+	{
+		static const char* kSlotNames[MAT_SLOT_COUNT] = { "Base Color", "Normal", "ORM", "Emissive", "Height" };
+		for (uint32_t s = 0; s < MAT_SLOT_COUNT; ++s)
+		{
+			const bool present = mat.textures[s].IsValid();
+			ImGui::BeginDisabled(!present);
+			ImGui::CheckboxFlags(kSlotNames[s], &p.textureFlags, 1u << s);
+			ImGui::EndDisabled();
+			if (!present) { ImGui::SameLine(); ImGui::TextDisabled("(none)"); }
+		}
+		ImGui::DragFloat2("UV Scale", &p.uvScale.x, 0.05f, 0.01f, 64.0f);
+		ImGui::SliderFloat("Normal Scale", &p.normalScale, 0.0f, 2.0f);
+		ImGui::CheckboxFlags("Flip Normal Y (OpenGL map)", &p.textureFlags, MAT_NORMAL_FLIP_Y);
+		ImGui::SeparatorText("Parallax / Alpha");
+		ImGui::CheckboxFlags("Parallax (POM)", &p.textureFlags, MAT_POM);
+		ImGui::SliderFloat("Height Scale", &p.heightScale, 0.0f, 0.2f);
+		ImGui::SliderFloat("POM Max Steps", &p.pomMaxSteps, 4.0f, 128.0f, "%.0f");
+		ImGui::CheckboxFlags("Alpha Mask", &p.textureFlags, MAT_ALPHA_MASK);
+		ImGui::SliderFloat("Alpha Cutoff", &p.alphaCutoff, 0.0f, 1.0f);
+		ImGui::TreePop();
+	}
 
 	if (ImGui::TreeNode("Rim"))
 	{
@@ -343,6 +362,10 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 		if (m_lutEveryFrame) ctx.renderer.RegenerateBrdfLut();
 		ImGui::TreePop();
 	}
+
+	int dv = int(ctx.view.debugView);
+	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0"))
+		ctx.view.debugView = uint32_t(dv);
 }
 
 void EditorUI::DrawGizmoToolbar()

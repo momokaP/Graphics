@@ -59,12 +59,16 @@ bool Texture::LoadWIC(ID3D12Device* device, DirectX::ResourceUploadBatch& upload
 {
     HRESULT hr = DirectX::CreateWICTextureFromFileEx(device, upload, path.c_str(), 0,
         D3D12_RESOURCE_FLAG_NONE,
-        srgb ? DirectX::WIC_LOADER_FORCE_SRGB : DirectX::WIC_LOADER_IGNORE_SRGB,
+        (srgb ? DirectX::WIC_LOADER_FORCE_SRGB : DirectX::WIC_LOADER_IGNORE_SRGB) | DirectX::WIC_LOADER_MIP_AUTOGEN,
         m_resource.ReleaseAndGetAddressOf());
     if (FAILED(hr)) return false;            // 모델 텍스처는 없을 수도 있으니 예외 대신 false
 
-    // ResourceUploadBatch는 복사가 끝나면 텍스처를 PIXEL_SHADER_RESOURCE로 전환해 둠
-    m_state = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    // ResourceUploadBatch는 복사 후 PIXEL_SHADER_RESOURCE로 전환함
+    // → 모든 셰이더 단계(5-5 도메인 셰이더 포함)가 읽을 수 있게 한 단계 더
+    upload.Transition(m_resource.Get(),
+        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+        D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+    m_state = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
     m_isCube = false;
     SetName(path.filename().c_str());
     return true;
@@ -76,7 +80,14 @@ void Texture::LoadDDS(ID3D12Device* device, DirectX::ResourceUploadBatch& upload
     ThrowIfFailed(DirectX::CreateDDSTextureFromFileEx(device, upload, path.c_str(), 0,
         D3D12_RESOURCE_FLAG_NONE, DirectX::DDS_LOADER_DEFAULT,
         m_resource.ReleaseAndGetAddressOf(), nullptr, &m_isCube));
-    m_state = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    
+    // ResourceUploadBatch는 복사 후 PIXEL_SHADER_RESOURCE로 전환함
+        // → 모든 셰이더 단계(5-5 도메인 셰이더 포함)가 읽을 수 있게 한 단계 더
+    upload.Transition(m_resource.Get(),
+        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+        D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+    m_state = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
+
     SetName(path.filename().c_str());
 }
 
@@ -108,7 +119,7 @@ void Texture::CreateUavTexture(ID3D12Device* device, DescriptorHeap& srvHeap, UI
     device->CreateUnorderedAccessView(m_resource.Get(), nullptr, &u, uav.cpu);
 }
 
-void Texture::WriteSrv(ID3D12Device* device)
+void Texture::WriteSrvTo(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst) const
 {
     const D3D12_RESOURCE_DESC d = m_resource->GetDesc();
     D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
@@ -124,5 +135,20 @@ void Texture::WriteSrv(ID3D12Device* device)
         desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         desc.Texture2D.MipLevels = d.MipLevels;
     }
-    device->CreateShaderResourceView(m_resource.Get(), &desc, srv.cpu);
+    device->CreateShaderResourceView(m_resource.Get(), &desc, dst);
+}
+
+void Texture::WriteNullSrv(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst)
+{
+    D3D12_SHADER_RESOURCE_VIEW_DESC d = {};
+    d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    d.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    d.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    d.Texture2D.MipLevels = 1;
+    device->CreateShaderResourceView(nullptr, &d, dst);
+}
+
+void Texture::WriteSrv(ID3D12Device* device)
+{
+    WriteSrvTo(device, srv.cpu);
 }

@@ -39,7 +39,7 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 		d.indexBuffer = &mesh.ib;
 		d.object = hlsl::MakeObjectConstants(e.transform.World());
 		d.material = mat.params;
-		d.albedo = &assets.GetTexture(mat.albedo.IsValid() ? mat.albedo : mesh.albedo);
+		d.materialTable = mat.table.gpu;
 		d.entityId = uint32_t(i) + 1;
 		out.draws.push_back(d);
 	}
@@ -63,4 +63,6 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.pickRequested = view.pickRequested;
 	out.pickX = view.pickX;
 	out.pickY = view.pickY;
+
+	out.frame.debugView = view.debugView;
 }

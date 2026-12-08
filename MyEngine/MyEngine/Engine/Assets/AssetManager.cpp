@@ -16,8 +16,11 @@ void AssetManager::Init(ID3D12Device* device, DescriptorHeap* srvHeap)
 	m_defaultMaterial = CreateMaterial({ "Default" }); // 머티리얼 없는 엔티티용
 }
 
-MeshHandle AssetManager::CreateMesh(DirectX::ResourceUploadBatch& up, const MeshData& md, std::wstring name)
+MeshHandle AssetManager::CreateMesh(DirectX::ResourceUploadBatch& up, const MeshData& src, std::wstring name)
 {
+	MeshData md = src;
+	if (!md.hasTangents) GeometryGenerator::ComputeTangents(md);
+
 	Mesh& m = m_meshes.emplace_back();
 	m.name = std::move(name);
 	m.vb.CreateVertexBuffer(m_device, up, md.vertices, (m.name + L" VB").c_str());
@@ -26,9 +29,6 @@ MeshHandle AssetManager::CreateMesh(DirectX::ResourceUploadBatch& up, const Mesh
 	if (!md.vertices.empty())
 		DirectX::BoundingBox::CreateFromPoints(m.localBounds,
 			md.vertices.size(), &md.vertices[0].position, sizeof(Vertex));
-
-	if (!md.albedoTexturePath.empty())
-		m.albedo = LoadTexture(up, md.albedoTexturePath, true);
 
 	return { uint32_t(m_meshes.size() - 1) };
 }
@@ -44,6 +44,12 @@ std::vector<MeshHandle> AssetManager::LoadModel(DirectX::ResourceUploadBatch& up
 
 TextureHandle AssetManager::LoadTexture(DirectX::ResourceUploadBatch& up, const std::filesystem::path& path, bool srgb)
 {
+	if (!fs::exists(path))
+	{
+		OutputDebugStringW((L"[Asset] texture not found: " + path.wstring() + L"\n").c_str());
+		return {};
+	}
+
 	// 1) 캐시 키: 정규화된 경로 + 색공간 (같은 파일도 sRGB/선형이면 다른 텍스처)
 	std::error_code ec;
 	const fs::path canon = fs::weakly_canonical(path, ec);
@@ -94,6 +100,13 @@ const Texture& AssetManager::GetTexture(TextureHandle h) const
 
 MaterialHandle AssetManager::CreateMaterial(Material m)
 {
+	m.params.textureFlags &= ~MAT_TEX_ALL;
+	for (uint32_t s = 0; s < MAT_SLOT_COUNT; ++s)
+		if (m.textures[s].IsValid()) m.params.textureFlags |= (1u << s);
+
+	m.table = m_srvHeap->Allocate(MAT_SLOT_COUNT);
+	WriteMaterialTable(m);
+
 	m_materials.push_back(std::move(m));
 	return { uint32_t(m_materials.size() - 1) };
 }
@@ -110,4 +123,14 @@ Material& AssetManager::EditMaterial(MaterialHandle h)
 	if (!h.IsValid()) h = m_defaultMaterial;
 	assert(h.index < m_materials.size() && "잘못된 MaterialHandle");
 	return m_materials[h.index];
+}
+
+void AssetManager::WriteMaterialTable(const Material& m)
+{
+	for (uint32_t s = 0; s < MAT_SLOT_COUNT; ++s)
+	{
+		const D3D12_CPU_DESCRIPTOR_HANDLE dst = m_srvHeap->Cpu(m.table.index + s);
+		if (m.textures[s].IsValid()) GetTexture(m.textures[s]).WriteSrvTo(m_device, dst);
+		else Texture::WriteNullSrv(m_device, dst);
+	}
 }

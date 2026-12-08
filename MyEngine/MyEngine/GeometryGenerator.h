@@ -25,4 +25,5 @@ public:
     static MeshData MakeIcosahedron();
     static MeshData SubdivideToSphere(const float radius, MeshData meshData);
     static std::vector<MeshData> ReadFromFile(const std::filesystem::path& file);
+    static void ComputeTangents(MeshData& md);
 };

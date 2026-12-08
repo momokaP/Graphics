@@ -18,7 +18,6 @@ struct Mesh
 {
 	std::wstring name;
 	GpuBuffer vb, ib;
-	TextureHandle albedo; // 없으면 invalid → 기본 텍스처
 	DirectX::BoundingBox localBounds; // 메시 로컬 공간의 AABB (피킹·컬링용)
 };
 
@@ -26,7 +25,8 @@ struct Material
 {
 	std::string name;
 	hlsl::MaterialConstants params = hlsl::DefaultMaterial();
-	TextureHandle albedo;
+	TextureHandle textures[MAT_SLOT_COUNT];
+	DescriptorHandle table;
 };
 
 class AssetManager
@@ -35,7 +35,7 @@ public:
 	void Init(ID3D12Device* device, DescriptorHeap* srvHeap);
 
 	// ── 로드: Renderer::UploadResources 람다 안에서 호출 ──
-	MeshHandle CreateMesh(DirectX::ResourceUploadBatch& up, const MeshData& md, std::wstring name);
+	MeshHandle CreateMesh(DirectX::ResourceUploadBatch& up, const MeshData& src, std::wstring name);
 	std::vector<MeshHandle> LoadModel(DirectX::ResourceUploadBatch& up, const std::filesystem::path& path);
 	TextureHandle LoadTexture(DirectX::ResourceUploadBatch& up, const std::filesystem::path& path, bool srgb);
 
@@ -69,4 +69,6 @@ private:
 	std::vector<TextureHandle> m_pendingSrv; // 업로드 뒤 SRV를 만들 목록
 	TextureHandle m_defaultTexture;
 	MaterialHandle m_defaultMaterial;
+
+	void WriteMaterialTable(const Material& m);
 };

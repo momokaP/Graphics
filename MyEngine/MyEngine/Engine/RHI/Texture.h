@@ -34,6 +34,9 @@ public:
 
     DescriptorHandle srv, rtv, dsv, uav;
 
+    void WriteSrvTo(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst) const;
+    static void WriteNullSrv(ID3D12Device* debice, D3D12_CPU_DESCRIPTOR_HANDLE dst);
+
 private:
     void WriteSrv(ID3D12Device* device);
 

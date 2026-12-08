@@ -49,7 +49,7 @@ void ForwardPass::Execute(RenderContext& ctx)
     {
         cmd->SetGraphicsRootConstantBufferView(RP_Object, ctx.upload->Push(d.object));
         cmd->SetGraphicsRootConstantBufferView(RP_Material, ctx.upload->Push(d.material));
-        cmd->SetGraphicsRootDescriptorTable(RP_Tex0, d.albedo->srv.gpu);
+        cmd->SetGraphicsRootDescriptorTable(RP_MaterialTex, d.materialTable);
 
         D3D12_VERTEX_BUFFER_VIEW vbv = d.vertexBuffer->VertexView();
         D3D12_INDEX_BUFFER_VIEW  ibv = d.indexBuffer->IndexView();

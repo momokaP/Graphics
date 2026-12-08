@@ -467,11 +467,12 @@ void Renderer::CreateRootSignature()
     constexpr auto SRV = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     constexpr auto VOLATILE = D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE;
     constexpr auto STATIC = D3D12_DESCRIPTOR_RANGE_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE;
+    constexpr auto ALL = D3D12_SHADER_VISIBILITY_ALL;
 
     RootSignatureBuilder rs;
-    rs.CBV(0, D3D12_SHADER_VISIBILITY_ALL)            // RP_Frame
-        .CBV(1, D3D12_SHADER_VISIBILITY_VERTEX)         // RP_Object
-        .CBV(2, PS)                                     // RP_Material
+    rs.CBV(0, ALL)              // RP_Frame
+        .CBV(1, ALL)         // RP_Object
+        .CBV(2, ALL)                                     // RP_Material
         .Constants(kPostConstantCount, 3, PS)           // RP_PassConstants
         .Constants(kDebugConstantCount, 4, PS)          // RP_Debug
         .Table(SRV, 1, 0, PS, VOLATILE)                 // RP_Tex0
@@ -482,14 +483,12 @@ void Renderer::CreateRootSignature()
         .Table(SRV, 1, 5, PS, STATIC)                   // RP_Irradiance
         .Table(SRV, 1, 6, PS, STATIC)                   // RP_Specular
         .Table(SRV, 1, 7, PS, STATIC)                   // RP_BrdfLut
-        .StaticSampler(PointClamp(0))
-        .StaticSampler(LinearClamp(1))
-        .StaticSampler(LinearWrap(2))
-        .StaticSampler(AnisoWrap(3))
-        .Flags(D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
-            D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
-            D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
-            D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS);
+        .Table(SRV, MAT_SLOT_COUNT, 0, ALL, STATIC, 1)  // RP_MaterialTex (space1)
+        .StaticSampler(PointClamp(0, ALL))
+        .StaticSampler(LinearClamp(1, ALL))
+        .StaticSampler(LinearWrap(2, ALL))
+        .StaticSampler(AnisoWrap(3, 16, ALL))
+        .Flags(D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     assert(rs.ParamCount() == RP_Count);
     m_rootSignature = rs.Build(m_gfx.Device(), L"Engine RootSig");
 }

@@ -21,6 +21,8 @@ struct SceneView
 	uint32_t pickX = 0, pickY = 0;
 
 	uint32_t iblFlags = IBL_LUT | IBL_DIFFUSE | IBL_SPECULAR;
+
+	uint32_t debugView = DEBUG_VIEW_NONE;
 };
 
 // Scene + Assets → RenderScene (렌더러 입력 스냅샷)

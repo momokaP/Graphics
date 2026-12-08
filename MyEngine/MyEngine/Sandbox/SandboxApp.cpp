@@ -37,6 +37,7 @@ void SandboxApp::LoadAssets()
 	m_assets.Init(m_renderer.Device(), &m_renderer.SrvHeap());
 
 	MeshHandle box, sphere, ground;
+	TextureHandle rockBase, rockNormal, rockOrm, rockHeight;
 
 	m_renderer.UploadResources([&](DirectX::ResourceUploadBatch& up)
 		{
@@ -50,15 +51,21 @@ void SandboxApp::LoadAssets()
 			m_scene.environment.envMap = m_assets.LoadTexture(up, ibl / L"DayEnvironmentHDRI057EnvHDR.dds", false);
 			m_scene.environment.irradianceMap = m_assets.LoadTexture(up, ibl / L"DayEnvironmentHDRI057DiffuseHDR.dds", false);
 			m_scene.environment.specularMap = m_assets.LoadTexture(up, ibl / L"DayEnvironmentHDRI057SpecularHDR.dds", false);
+		
+			const auto pbr = Paths::Asset(L"Textures/PBR/dry_river_pebbles");
+			rockBase = m_assets.LoadTexture(up, pbr / L"dry_river_pebbles_diff_4k.jpg", true);   // sRGB
+			rockNormal = m_assets.LoadTexture(up, pbr / L"dry_river_pebbles_nor_dx_4k.jpg", false);  // 선형
+			rockOrm = m_assets.LoadTexture(up, pbr / L"dry_river_pebbles_arm_4k.jpg", false);
+			rockHeight = m_assets.LoadTexture(up, pbr / L"dry_river_pebbles_disp_4k.png", false);
 		});
 	m_assets.FinalizeUploads();      // 업로드가 끝난 뒤 SRV 생성
 
 	Material  texturedMat{ "Textured" };
 	texturedMat.params.baseColor = Vector3(1.0f);
 	texturedMat.params.roughness = 0.6f;
-	texturedMat.params.textureFlags = MAT_TEX_BASECOLOR;
+	texturedMat.textures[MAT_SLOT_BASECOLOR] = m_assets.DefaultTexture();
+	texturedMat.textures[MAT_SLOT_EMISSIVE] = m_assets.DefaultTexture();
 	const MaterialHandle textured = m_assets.CreateMaterial(texturedMat);
-
 
 	Material shinyMat{ "Gold" };                          // "Shiny" → 금속 예시
 	shinyMat.params.baseColor = Vector3(1.0f, 0.71f, 0.29f);   // 금의 F0
@@ -71,6 +78,16 @@ void SandboxApp::LoadAssets()
 	matteMat.params.roughness = 0.9f;
 	const MaterialHandle matte = m_assets.CreateMaterial(matteMat);
 
+	Material rock{ "Rock" };
+	rock.textures[MAT_SLOT_BASECOLOR] = rockBase;
+	rock.textures[MAT_SLOT_NORMAL] = rockNormal;
+	rock.textures[MAT_SLOT_ORM] = rockOrm;
+	rock.textures[MAT_SLOT_HEIGHT] = rockHeight;
+	rock.params.baseColor = Vector3(1.0f);
+	rock.params.roughness = 1.0f;
+	rock.params.uvScale = Vector2(3.0f);
+	const MaterialHandle rockMat = m_assets.CreateMaterial(rock);
+
 	Transform tBox;
 	tBox.position = { -0.8f, 0.0f, 0.0f };
 	tBox.scale = Vector3(0.4f);
@@ -81,11 +98,16 @@ void SandboxApp::LoadAssets()
 	tSphere.scale = Vector3(0.4f);
 	m_scene.Add("Sphere", sphere, shiny, tSphere);
 
+	Transform tSpherePbr;
+	tSpherePbr.position = { 1.6f, 0.0f, 0.0f };
+	tSpherePbr.scale = Vector3(0.4f);
+	m_scene.Add("Sphere pbr", sphere, rockMat, tSpherePbr);
+
 	Transform tGround;
 	tGround.position = { 0.0f, -0.5f, 0.0f };
 	tGround.rotation = Quaternion::CreateFromAxisAngle(Vector3::UnitX, DirectX::XM_PIDIV2);  // X축 90도
 	tGround.scale = Vector3(3.0f);
-	m_scene.Add("Ground", ground, matte, tGround);
+	m_scene.Add("Ground", ground, rockMat, tGround);
 	// MakeSquare가 XY 평면이면 X축 90도로 눕힘. 방향이 반대면 -XM_PIDIV2
 
 	constexpr bool kSpawnPbrGrid = true;

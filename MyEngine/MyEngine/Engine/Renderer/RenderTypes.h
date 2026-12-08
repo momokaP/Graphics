@@ -17,7 +17,8 @@ enum RootParam : UINT
     RP_EnvMap,           // t4  전역
     RP_Irradiance,       // t5  전역
     RP_Specular,         // t6  전역
-    RP_BrdfLut,
+    RP_BrdfLut,          // t7  전역
+    RP_MaterialTex,      // t0~t4 space1: 머티리얼 텍스처 테이블 (MAT_SLOT_COUNT칸)
     RP_Count
 };
 

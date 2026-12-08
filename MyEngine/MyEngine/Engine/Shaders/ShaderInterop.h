@@ -33,9 +33,6 @@ namespace hlsl
 #define NUM_POINT_LIGHTS 1
 #define NUM_SPOT_LIGHTS  1
 
-#define MAT_TEX_BASECOLOR 0x1u
-#define MAT_RIM_SMOOTHSTEP   0x80000000u
-
 #define SHADING_PBR   0u
 #define SHADING_TOON  1u
 
@@ -43,6 +40,37 @@ namespace hlsl
 #define IBL_MULTISCATTER 0x2u
 #define IBL_DIFFUSE      0x4u
 #define IBL_SPECULAR     0x8u
+
+// ── 머티리얼 텍스처 슬롯 (RP_MaterialTex 테이블 순서 = space1의 t 번호) ──
+#define MAT_SLOT_BASECOLOR 0
+#define MAT_SLOT_NORMAL    1
+#define MAT_SLOT_ORM       2
+#define MAT_SLOT_EMISSIVE  3
+#define MAT_SLOT_HEIGHT    4
+#define MAT_SLOT_COUNT     5
+
+// 텍스처 플래그: 비트 = 1 << 슬롯 (있는 텍스처 = 켜짐, 인스펙터에서 끌 수 있음)
+#define MAT_TEX_BASECOLOR  0x01u
+#define MAT_TEX_NORMAL     0x02u
+#define MAT_TEX_ORM        0x04u
+#define MAT_TEX_EMISSIVE   0x08u
+#define MAT_TEX_HEIGHT     0x10u
+#define MAT_TEX_ALL        0x1Fu
+// 옵션 비트
+#define MAT_ALPHA_MASK     0x100u        // 5-4b
+#define MAT_POM            0x200u        // 5-4b
+#define MAT_NORMAL_FLIP_Y  0x40000000u   // OpenGL 규약 노멀 맵
+#define MAT_RIM_SMOOTHSTEP 0x80000000u
+
+// 디버그 뷰 (FrameConstants::debugView)
+#define DEBUG_VIEW_NONE      0
+#define DEBUG_VIEW_NORMAL    1
+#define DEBUG_VIEW_TANGENT   2
+#define DEBUG_VIEW_UV        3
+#define DEBUG_VIEW_BASECOLOR 4
+#define DEBUG_VIEW_ROUGHNESS 5
+#define DEBUG_VIEW_METALLIC  6
+#define DEBUG_VIEW_AO        7
 
 INTEROP_BEGIN
 
@@ -54,13 +82,14 @@ struct Light                        // 48 B
 };
 
 // b0: 프레임당 1번
-struct FrameConstants               // 352 B
+struct FrameConstants               // 368 B
 {
     float4x4 view;
     float4x4 proj;
     float4x4 viewProj;
     float3   eyeWorld;   uint iblFlags;
     Light    lights[MAX_LIGHTS];
+    uint debugView; float _pad1; float _pad2; float _pad3;
 };
 
 // b1: 드로우마다
@@ -71,19 +100,14 @@ struct ObjectConstants              // 128 B
 };
 
 // b2: 머티리얼마다
-struct MaterialConstants            // 64 B
+struct MaterialConstants            // 96 B
 {
-    float3 baseColor;
-    float metallic;
-    float3 emissive;
-    float roughness;
-    float ao;
-    uint textureFlags;
-   
-    uint   shadingModel;
-    float rimStrength;
-    float3 rimColor;
-    float rimPower;
+    float3 baseColor; float metallic;
+    float3 emissive; float roughness;
+    float ao; uint textureFlags; uint shadingModel; float rimStrength;
+    float3 rimColor; float rimPower;
+    float2 uvScale; float normalScale; float heightScale;
+    float alphaCutoff; float pomMaxSteps; float _pad0; float _pad1;
 };
 
 // b3: 패스 파라미터 (루트 상수 8개 = 32 B)
@@ -116,15 +140,20 @@ namespace hlsl
     static_assert(sizeof(Light) == 48, "Light layout mismatch with HLSL");
     static_assert(offsetof(FrameConstants, eyeWorld) == 192, "FrameConstants layout");
     static_assert(offsetof(FrameConstants, lights) == 208, "lights 배열은 16B 경계에서 시작해야 함");
-    static_assert(sizeof(FrameConstants) == 352, "FrameConstants layout");
+    static_assert(sizeof(FrameConstants) == 368, "FrameConstants layout");
+    static_assert(offsetof(FrameConstants, debugView) == 352, "FrameConstants layout");
     static_assert(sizeof(ObjectConstants) == 128, "ObjectConstants layout");
-    static_assert(sizeof(MaterialConstants) == 64, "MaterialConstants layout");
+    static_assert(sizeof(MaterialConstants) == 96, "MaterialConstants layout");
     static_assert(offsetof(MaterialConstants, emissive) == 16, "MaterialConstants layout");
     static_assert(offsetof(MaterialConstants, ao) == 32, "MaterialConstants layout");
     static_assert(offsetof(MaterialConstants, rimColor) == 48, "MaterialConstants layout");
+    static_assert(offsetof(MaterialConstants, uvScale) == 64, "MaterialConstants layout");
+    static_assert(offsetof(MaterialConstants, alphaCutoff) == 80, "MaterialConstants layout");
     static_assert(sizeof(PostConstants) == 32, "PostConstants: 루트 상수 8개");
     static_assert(sizeof(DebugConstants) == 32, "DebugConstants: 루트 상수 8개");
     static_assert(offsetof(DebugConstants, objectId) == 24, "IdPass 루트 상수 오프셋");
+    static_assert(MAT_TEX_HEIGHT == (1u << MAT_SLOT_HEIGHT) && MAT_TEX_ALL == ((1u << MAT_SLOT_COUNT) - 1),
+        "텍스처 플래그 비트 = 1 << 슬롯");
 
     // HLSL은 기본값(= 1.0f 같은 멤버 초기화)을 못 쓰므로 C++ 함수로 제공
     inline Light DefaultLight()
@@ -149,6 +178,11 @@ namespace hlsl
         m.rimStrength = 0.0f;
         m.rimColor = float3(1.0f);
         m.rimPower = 3.0f;
+        m.uvScale = float2(1.0f);
+        m.normalScale = 1.0f;
+        m.heightScale = 0.04f;
+        m.alphaCutoff = 0.5f;
+        m.pomMaxSteps = 32.0f;
         return m;
     }
 

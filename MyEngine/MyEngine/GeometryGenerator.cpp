@@ -519,3 +519,40 @@ vector<MeshData> GeometryGenerator::ReadFromFile(const std::filesystem::path& fi
     return meshes;
 }
 
+void GeometryGenerator::ComputeTangents(MeshData& md)
+{
+    const size_t n = md.vertices.size();
+    std::vector<Vector3> tan(n, Vector3::Zero), bitan(n, Vector3::Zero);
+
+    // 1) 삼각형마다: 위치 변화 = T·Δu + B·Δv 를 풀어 T, B를 구함
+    for (size_t i = 0; i + 2 < md.indices.size(); i += 3)
+    {
+        const uint32_t i0 = md.indices[i], i1 = md.indices[i + 1], i2 = md.indices[i + 2];
+        const Vertex& v0 = md.vertices[i0];
+        const Vertex& v1 = md.vertices[i1];
+        const Vertex& v2 = md.vertices[i2];
+
+        const Vector3 e1 = v1.position - v0.position, e2 = v2.position - v0.position;
+        const Vector2 d1 = v1.texcoord - v0.texcoord, d2 = v2.texcoord - v0.texcoord;
+        const float det = d1.x * d2.y - d2.x * d1.y;
+        if (fabsf(det) < 1e-10f) continue; // UV 면적 0 (구의 극점 등)
+        const float r = 1.0f / det;
+
+        const Vector3 t = (e1 * d2.y - e2 * d1.y) * r; // dP/du
+        const Vector3 b = (e2 * d1.x - e1 * d2.x) * r; // dP/dv
+        for (uint32_t idx : { i0, i1, i2 }) { tan[idx] += t; bitan[idx] += b; }
+    }
+
+    // 2) 정점마다: N에 직교화(Gram-Schmidt) + 손잡이(부호) 결정
+    for (size_t v = 0; v < n; v++)
+    {
+        const Vector3 N = md.vertices[v].normal;
+        Vector3 T = tan[v] - N * N.Dot(tan[v]);
+        if (T.LengthSquared() < 1e-12f) // 탄젠트를 못 구한 정점: N에 수직인 아무 축
+            T = (fabsf(N.x) < 0.9f ? Vector3::UnitX : Vector3::UnitY).Cross(N);
+        T.Normalize();
+        const float w = (N.Cross(T).Dot(bitan[v]) < 0.0f) ? -1.0f : 1.0f;
+        md.vertices[v].tangent = Vector4(T.x, T.y, T.z, w);
+    }
+    md.hasTangents = true;
+}

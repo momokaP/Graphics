@@ -11,10 +11,10 @@ struct DrawItem
 {
     const GpuBuffer* vertexBuffer = nullptr;
     const GpuBuffer* indexBuffer = nullptr;
-    const Texture* albedo = nullptr;   // 없으면 기본 텍스처를 넣어서 전달
     hlsl::ObjectConstants object{};
     hlsl::MaterialConstants material{};
     uint32_t entityId = 0; // 피킹용: Scene 엔티티 인덱스 + 1 (0 = 없음)
+    D3D12_GPU_DESCRIPTOR_HANDLE materialTable{};
 };
 
 struct PostSettings

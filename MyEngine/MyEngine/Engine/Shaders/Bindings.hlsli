@@ -19,6 +19,13 @@ TextureCube g_irradianceMap : register(t5);
 TextureCube g_specularMap : register(t6);
 Texture2D<float2> g_brdfLut : register(t7);
 
+//   space1: 머티리얼 텍스처 테이블 (RP_MaterialTex, MAT_SLOT_* 순서와 일치해야 함)
+Texture2D g_baseColorMap : register(t0, space1);
+Texture2D g_normalMap : register(t1, space1);
+Texture2D g_ormMap : register(t2, space1);
+Texture2D g_emissiveMap : register(t3, space1);
+Texture2D g_heightMap : register(t4, space1);
+
 SamplerState g_pointClamp : register(s0);
 SamplerState g_linearClamp : register(s1);
 SamplerState g_linearWrap : register(s2);

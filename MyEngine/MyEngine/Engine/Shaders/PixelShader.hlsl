@@ -2,8 +2,6 @@
 #include "Pbr.hlsli"
 #include "Toon.hlsli"
 
-Texture2D g_albedo : register(t0);
-
 float3 F_SchlickRoughness(float3 F0, float NdotV, float roughness)
 {
     float3 Fr = max(float3(1.0 - roughness, 1.0 - roughness, 1.0 - roughness), F0);
@@ -11,21 +9,89 @@ float3 F_SchlickRoughness(float3 F0, float NdotV, float roughness)
 
 }
 
+float2 ParallaxOcclusion(float2 uv, float3 Vts, float scale, float maxSteps)
+{
+    float numLayers = lerp(maxSteps, maxSteps * 0.25, saturate(Vts.z)); // 비스듬할수록 촘촘히
+    float layerDepth = 1.0 / numLayers;
+    float2 shift = Vts.xy / max(Vts.z, 0.05) * scale; // 깊이 1까지 내려갈 때 UV 이동량
+    float2 dUV = shift / numLayers;
+    
+    float2 dx = ddx(uv), dy = ddy(uv);
+    float2 cur = uv;
+    float curDepth = 0.0;
+    float mapDepth = 1.0 - g_heightMap.SampleGrad(g_linearWrap, cur, dx, dy).r;
+    
+    [loop]
+    for (int i = 0; i < 128 && curDepth < mapDepth; ++i)
+    {
+        cur -= dUV;
+        curDepth += layerDepth;
+        mapDepth = 1.0 - g_heightMap.SampleGrad(g_linearWrap, cur, dx, dy).r;
+    }
+    
+    float2 prev = cur + dUV;
+    float after = mapDepth - curDepth;
+    float before = (1.0 - g_heightMap.SampleGrad(g_linearWrap, prev, dx, dy).r) - (curDepth - layerDepth);
+    float denom = after - before;
+    float w = abs(denom) > 1e-6 ? after / denom : 0.0;
+    return lerp(cur, prev, w);
+}
+
 float4 main(PSInput input) : SV_TARGET
 {
     MaterialConstants mat = g_material;
-    float3 N = normalize(input.normalWorld); // 보간된 노멀 재정규화
+    uint textureFlags = mat.textureFlags;
     float3 V = normalize(g_frame.eyeWorld - input.posWorld);
+    float3 Ng = normalize(input.normalWorld);
 
+    // ── 탄젠트 프레임 (보간으로 틀어진 직교성을 다시 맞춤) ──
+    float3 T = input.tangentWorld.xyz - Ng * dot(Ng, input.tangentWorld.xyz);
+    T = normalize(T + 1e-6);
+    float3 B = cross(Ng, T) * input.tangentWorld.w;
+    
+    float2 uv = input.texcoord * mat.uvScale;
+    
+    if ((textureFlags & MAT_POM) && (textureFlags & MAT_TEX_HEIGHT))
+    {
+        float3 Vts = float3(dot(V, T), dot(V, B), dot(V, Ng));
+        uv = ParallaxOcclusion(uv, Vts, mat.heightScale, mat.pomMaxSteps);
+    }
+    
     // ── 머티리얼 입력 ──
-    float3 baseColor = mat.baseColor;
-    if (mat.textureFlags & MAT_TEX_BASECOLOR)
-        baseColor *= g_albedo.Sample(g_anisoWrap, input.texcoord).rgb;
-    float metallic = saturate(mat.metallic);
-    float roughness = clamp(mat.roughness, kMinRoughness, 1.0);
+    float4 baseSample = float4(1, 1, 1, 1);
+    if (textureFlags & MAT_TEX_BASECOLOR)
+        baseSample = g_baseColorMap.Sample(g_anisoWrap, uv);
+    if (textureFlags & MAT_ALPHA_MASK)
+        clip(baseSample.a - mat.alphaCutoff);
+    float3 baseColor = mat.baseColor * baseSample.rgb;
+    
+    float3 N = Ng;
+    if (textureFlags & MAT_TEX_NORMAL)
+    {
+        float3 nTS = g_normalMap.Sample(g_anisoWrap, uv).xyz * 2.0 - 1.0;
+        if (textureFlags & MAT_NORMAL_FLIP_Y)
+            nTS.y = -nTS.y;
+        nTS.xy *= mat.normalScale;
+        N = normalize(nTS.x * T + nTS.y * B + nTS.z * Ng);
+    }
+    
+    float metallic = mat.metallic, roughness = mat.roughness, ao = mat.ao;
+    if (textureFlags & MAT_TEX_ORM)
+    {
+        float3 orm = g_ormMap.Sample(g_anisoWrap, uv).rgb; // R = AO, G = roughness, B = metallic
+        ao *= orm.r;
+        roughness *= orm.g;
+        metallic *= orm.b;
+    }
+    metallic = saturate(metallic);
+    roughness = clamp(roughness, kMinRoughness, 1.0);
+    
+    float3 emissive = mat.emissive;
+    if (textureFlags & MAT_TEX_EMISSIVE)
+        emissive *= g_emissiveMap.Sample(g_anisoWrap, uv).rgb;
     
     // ── 직접광 ──
-    float3 direct = 0.0;
+        float3 direct = 0.0;
     int i = 0;
     [unroll]
     for (i = 0; i < NUM_DIR_LIGHTS; ++i)
@@ -65,12 +131,12 @@ float4 main(PSInput input) : SV_TARGET
     float3 prefiltered = g_specularMap.SampleLevel(g_linearClamp, R, roughness * (mipCount - 1)).rgb;
     float2 brdf = g_brdfLut.SampleLevel(g_linearClamp, float2(NdotV, roughness), 0);
     
-    uint flags = g_frame.iblFlags;
+    uint iblFlags = g_frame.iblFlags;
     float3 diffuseIBL, specularIBL;
-    if (flags & IBL_LUT)
+    if (iblFlags & IBL_LUT)
     {
         float3 FssEss = F0 * brdf.x + brdf.y; // 단일 산란 정반사 에너지
-        if(flags & IBL_MULTISCATTER)
+        if (iblFlags & IBL_MULTISCATTER)
         {
             // Fdez-Agüera 2019: 미세면 사이에서 여러 번 튕긴 빛(LUT가 버린 1 − Ess)을 되돌림
             float Ess = brdf.x + brdf.y;
@@ -95,14 +161,32 @@ float4 main(PSInput input) : SV_TARGET
         diffuseIBL = kd * baseColor * irradiance;
 
     }
-    if (!(flags & IBL_DIFFUSE))
+    if (!(iblFlags & IBL_DIFFUSE))
         diffuseIBL = 0.0;
-    if (!(flags & IBL_SPECULAR))
+    if (!(iblFlags & IBL_SPECULAR))
         specularIBL = 0.0;
     
-    float3 ambient = (diffuseIBL + specularIBL) * mat.ao;
+    float3 ambient = (diffuseIBL + specularIBL) * ao;
 
-    float3 color = direct + ambient + mat.emissive;
+    float3 color = direct + ambient + emissive;
     color += RimLight(N, V, mat);
+    
+    switch (g_frame.debugView)
+    {
+        case DEBUG_VIEW_NORMAL:
+            return float4(N * 0.5 + 0.5, 1);
+        case DEBUG_VIEW_TANGENT:
+            return float4(T * 0.5 + 0.5, 1);
+        case DEBUG_VIEW_UV:
+            return float4(frac(uv), 0, 1);
+        case DEBUG_VIEW_BASECOLOR:
+            return float4(baseColor, 1);
+        case DEBUG_VIEW_ROUGHNESS:
+            return float4(roughness.xxx, 1);
+        case DEBUG_VIEW_METALLIC:
+            return float4(metallic.xxx, 1);
+        case DEBUG_VIEW_AO:
+            return float4(ao.xxx, 1);
+    }
     return float4(color, 1.0);
 }
