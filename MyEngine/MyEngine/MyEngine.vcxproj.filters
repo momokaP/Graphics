@@ -132,6 +132,9 @@
     <ClCompile Include="Engine\Renderer\Passes\BrdfLutPass.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Renderer\Passes\NormalsPass.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h">
@@ -278,6 +281,9 @@
     <ClInclude Include="Engine\Renderer\Passes\BrdfLutPass.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Renderer\Passes\NormalsPass.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
@@ -313,6 +319,13 @@
     <None Include="Engine\Shaders\Pbr.hlsli" />
     <None Include="Engine\Shaders\Toon.hlsli" />
     <None Include="Engine\Shaders\BrdfLutCS.hlsl" />
+    <None Include="Engine\Shaders\Tessellation.hlsli" />
+    <None Include="Engine\Shaders\TessVS.hlsl" />
+    <None Include="Engine\Shaders\TessDS.hlsl" />
+    <None Include="Engine\Shaders\TessHS.hlsl" />
+    <None Include="Engine\Shaders\DebugLines.hlsli" />
+    <None Include="Engine\Shaders\NormalsGS.hlsl" />
+    <None Include="Engine\Shaders\NormalsPS.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />

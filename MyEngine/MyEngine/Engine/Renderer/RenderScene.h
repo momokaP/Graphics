@@ -17,6 +17,8 @@ struct DrawItem
     D3D12_GPU_DESCRIPTOR_HANDLE materialTable{};
 };
 
+inline bool IsTessellated(const DrawItem& d) { return (d.material.textureFlags & MAT_TESSELLATE) != 0; }
+
 struct PostSettings
 {
     float exposure = 1.0f;
@@ -46,4 +48,9 @@ struct RenderScene
     // 피킹 요청 (요청한 프레임에만 IdPass 실행)
     bool pickRequested = false;
     uint32_t pickX = 0, pickY = 0; // 창 클라이언트 픽셀
+
+    bool showNormals = false;
+    float normalLength = 0.05f;
+    float normalWidth = 2.0f;
+    float normalBrightness = 2.0f;
 };

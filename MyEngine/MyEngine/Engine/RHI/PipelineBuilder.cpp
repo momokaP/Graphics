@@ -18,6 +18,9 @@ PipelineBuilder::PipelineBuilder(ID3D12RootSignature* rootSignature)
 
 PipelineBuilder& PipelineBuilder::VS(const std::vector<uint8_t>& code) { m_desc.VS = { code.data(), code.size() }; return *this; }
 PipelineBuilder& PipelineBuilder::PS(const std::vector<uint8_t>& code) { m_desc.PS = { code.data(), code.size() }; return *this; }
+PipelineBuilder& PipelineBuilder::HS(const std::vector<uint8_t>& code) { m_desc.HS = { code.data(), code.size() }; return *this; }
+PipelineBuilder& PipelineBuilder::DS(const std::vector<uint8_t>& code) { m_desc.DS = { code.data(), code.size() }; return *this; }
+PipelineBuilder& PipelineBuilder::GS(const std::vector<uint8_t>& code) { m_desc.GS = { code.data(), code.size() }; return *this; }
 
 PipelineBuilder& PipelineBuilder::InputLayout(const D3D12_INPUT_ELEMENT_DESC* elements, UINT count)
 {

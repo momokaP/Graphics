@@ -45,7 +45,7 @@ void SandboxApp::LoadAssets()
 
 			box = m_assets.CreateMesh(up, GeometryGenerator::MakeBox(), L"Box");
 			sphere = m_assets.CreateMesh(up, GeometryGenerator::MakeSphere(1.0f, 32, 16), L"Sphere");
-			ground = m_assets.CreateMesh(up, GeometryGenerator::MakeSquare(), L"Ground");
+			ground = m_assets.CreateMesh(up, GeometryGenerator::MakeGrid(16), L"Ground");
 
 			const auto ibl = Paths::Asset(L"DayEnvironmentHDRI057Brdf");
 			m_scene.environment.envMap = m_assets.LoadTexture(up, ibl / L"DayEnvironmentHDRI057EnvHDR.dds", false);

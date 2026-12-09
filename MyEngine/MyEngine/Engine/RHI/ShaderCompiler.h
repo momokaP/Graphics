@@ -24,6 +24,9 @@ namespace ShaderTarget
 	inline constexpr const wchar_t* VS = L"vs_" ENGINE_SM_SUFFIX;
 	inline constexpr const wchar_t* PS = L"ps_" ENGINE_SM_SUFFIX;
 	inline constexpr const wchar_t* CS = L"cs_" ENGINE_SM_SUFFIX;
+	inline constexpr const wchar_t* HS = L"hs_" ENGINE_SM_SUFFIX;
+	inline constexpr const wchar_t* DS = L"ds_" ENGINE_SM_SUFFIX;
+	inline constexpr const wchar_t* GS = L"gs_" ENGINE_SM_SUFFIX;
 }
 
 struct ShaderDesc

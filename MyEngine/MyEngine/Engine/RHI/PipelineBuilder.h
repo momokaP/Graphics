@@ -12,7 +12,10 @@ public:
     // ⚠ 바이트코드는 포인터만 저장 → code 벡터는 Build()가 끝날 때까지 살아 있어야 함
     PipelineBuilder& VS(const std::vector<uint8_t>& code);
     PipelineBuilder& PS(const std::vector<uint8_t>& code);
-
+    PipelineBuilder& HS(const std::vector<uint8_t>& code);
+    PipelineBuilder& DS(const std::vector<uint8_t>& code);
+    PipelineBuilder& GS(const std::vector<uint8_t>& code);
+    
     PipelineBuilder& InputLayout(const D3D12_INPUT_ELEMENT_DESC* elements, UINT count);
     template<size_t N>
     PipelineBuilder& InputLayout(const D3D12_INPUT_ELEMENT_DESC(&elements)[N]) { return InputLayout(elements, UINT(N)); }

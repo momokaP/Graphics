@@ -58,7 +58,7 @@ void EditorUI::Draw(EditorContext& ctx)
 	}
 	if (ImGui::CollapsingHeader("Camera"))                                    DrawCamera(ctx);
 	if (ImGui::CollapsingHeader("Scene Settings"))                            DrawSceneSettings(ctx);
-	if (ImGui::CollapsingHeader("Render"))                                    DrawRenderSettings(ctx);
+	if (ImGui::CollapsingHeader("Render Settings"))                                    DrawRenderSettings(ctx);
 
 	// ── 씬 뷰 상호작용 (패널 밖) ──
 	HandleShortcuts(ctx);
@@ -258,6 +258,7 @@ void EditorUI::DrawInspector(EditorContext& ctx)
 		ImGui::SliderFloat("POM Max Steps", &p.pomMaxSteps, 4.0f, 128.0f, "%.0f");
 		ImGui::CheckboxFlags("Alpha Mask", &p.textureFlags, MAT_ALPHA_MASK);
 		ImGui::SliderFloat("Alpha Cutoff", &p.alphaCutoff, 0.0f, 1.0f);
+		ImGui::CheckboxFlags("Tessellate (HS/DS)", &p.textureFlags, MAT_TESSELLATE);
 		ImGui::TreePop();
 	}
 
@@ -307,7 +308,7 @@ void EditorUI::DrawSceneSettings(EditorContext& ctx)
 	ImGui::RadioButton("Spot", &s.lightType, 2);
 	
 	const bool isDir = s.lightType == 0, isSpot = s.lightType == 2;
-	ImGui::SliderFloat3("Strength", &s.light.strength.x, 0.0f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+	ImGui::DragFloat3("Strength", &s.light.strength.x, 0.01f, 0.0f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
 	if (!isDir)
 	{
 		ImGui::SliderFloat3("Position##light", &s.light.position.x, -5.0f, 5.0f);
@@ -362,6 +363,20 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 		if (m_lutEveryFrame) ctx.renderer.RegenerateBrdfLut();
 		ImGui::TreePop();
 	}
+
+	if (ImGui::TreeNode("Tessellation"))
+	{
+		ImGui::SliderFloat("Max Factor", &ctx.view.tessMaxFactor, 1.0f, 64.0f, "%.0f");
+		ImGui::DragFloatRange2("Distance", &ctx.view.tessMinDist, &ctx.view.tessMaxDist, 0.1f, 0.1f, 100.0f);
+		ImGui::TreePop();
+	}
+
+	ImGui::Checkbox("Show Normals (GS)", &ctx.view.showNormals);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(100);
+	ImGui::SliderFloat("Length", &ctx.view.normalLength, 0.005f, 0.3f, "%.3f", ImGuiSliderFlags_Logarithmic);
+	ImGui::SliderFloat("Width (px)", &ctx.view.normalWidth, 1.0f, 8.0f, "%.1f");
+	ImGui::SliderFloat("Brightness", &ctx.view.normalBrightness, 0.5f, 8.0f, "%.1f");
 
 	int dv = int(ctx.view.debugView);
 	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0"))

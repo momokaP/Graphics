@@ -12,5 +12,5 @@ public:
     void Shutdown() override;
 
 private:
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pso;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pso, m_tessPso;
 };

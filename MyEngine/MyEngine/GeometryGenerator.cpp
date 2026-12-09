@@ -556,3 +556,27 @@ void GeometryGenerator::ComputeTangents(MeshData& md)
     }
     md.hasTangents = true;
 }
+
+MeshData GeometryGenerator::MakeGrid(int div)
+{
+    MeshData md;
+
+    for (int y = 0; y <= div; ++y)
+        for (int x = 0; x <= div; ++x)
+        {
+            const float u = float(x) / div, v = float(y) / div;
+            Vertex vt{};
+            vt.position = Vector3(-1.0f + 2.0f * u, 1.0f - 2.0f * v, 0.0f);
+            vt.normal = Vector3(0.0f, 0.0f, -1.0f);
+            vt.texcoord = Vector2(u, v);
+            md.vertices.push_back(vt);
+        }
+    for(int y = 0; y<div; ++y)
+        for (int x = 0; x < div; ++x)
+        {
+            const uint32_t i0 = y * (div + 1) + x, i1 = i0 + 1;
+            const uint32_t i2 = i0 + (div + 1), i3 = i2 + 1;
+            md.indices.insert(md.indices.end(), { i0, i1, i3, i0, i3, i2 });
+        }
+    return md;
+}

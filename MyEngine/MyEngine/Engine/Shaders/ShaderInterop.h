@@ -57,8 +57,9 @@ namespace hlsl
 #define MAT_TEX_HEIGHT     0x10u
 #define MAT_TEX_ALL        0x1Fu
 // 옵션 비트
-#define MAT_ALPHA_MASK     0x100u        // 5-4b
-#define MAT_POM            0x200u        // 5-4b
+#define MAT_ALPHA_MASK     0x100u        
+#define MAT_POM            0x200u        
+#define MAT_TESSELLATE     0x400u        
 #define MAT_NORMAL_FLIP_Y  0x40000000u   // OpenGL 규약 노멀 맵
 #define MAT_RIM_SMOOTHSTEP 0x80000000u
 
@@ -89,7 +90,7 @@ struct FrameConstants               // 368 B
     float4x4 viewProj;
     float3   eyeWorld;   uint iblFlags;
     Light    lights[MAX_LIGHTS];
-    uint debugView; float _pad1; float _pad2; float _pad3;
+    uint debugView; float tessMaxFactor; float tessMinDist; float tessMaxDist;
 };
 
 // b1: 드로우마다
@@ -125,10 +126,10 @@ struct PostConstants
 struct DebugConstants
 {
     float3 tint; // 틴트 또는 와이어 프레임 색깔 
-    float time; 
-    float2 mouse; 
+    float lineWidth; 
+    float2 viewportSize; 
     uint objectId;
-    float _pad;
+    float lineLength;
 };
 
 INTEROP_END

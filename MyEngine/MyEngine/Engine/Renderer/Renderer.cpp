@@ -242,6 +242,7 @@ void Renderer::RecordFrame(const RenderScene& scene)
             run(m_forwardPass);
 
             if (scene.showWireFrame) run(m_wireframePass);
+            if (scene.showNormals) run(m_normalsPass);
 
             if (scene.pickRequested && scene.pickX < m_width && scene.pickY < m_height)
             {
@@ -379,7 +380,7 @@ bool Renderer::CreateAllPipelines()
 
 std::vector<RenderPass*> Renderer::AllPasses()
 {
-    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass };
+    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass, &m_normalsPass };
 }
 
 bool Renderer::BuildPass(RenderPass& pass, const RenderInitContext& ctx)
@@ -474,7 +475,7 @@ void Renderer::CreateRootSignature()
         .CBV(1, ALL)         // RP_Object
         .CBV(2, ALL)                                     // RP_Material
         .Constants(kPostConstantCount, 3, PS)           // RP_PassConstants
-        .Constants(kDebugConstantCount, 4, PS)          // RP_Debug
+        .Constants(kDebugConstantCount, 4, ALL)         // RP_Debug
         .Table(SRV, 1, 0, PS, VOLATILE)                 // RP_Tex0
         .Table(SRV, 1, 1, PS, VOLATILE)                 // RP_Tex1
         .Table(SRV, 1, 2, PS, VOLATILE)                 // RP_Tex2

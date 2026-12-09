@@ -20,7 +20,10 @@ bool ForwardPass::CreatePipelines(const RenderInitContext& ctx)
 {
     ShaderResult vs = ctx.shaders->Compile({ L"VertexShader.hlsl", ShaderTarget::VS });
     ShaderResult ps = ctx.shaders->Compile({ L"PixelShader.hlsl",  ShaderTarget::PS });
-    if (!vs.ok || !ps.ok)
+    ShaderResult tvs = ctx.shaders->Compile({ L"TessVS.hlsl", ShaderTarget::VS });
+    ShaderResult ths = ctx.shaders->Compile({ L"TessHS.hlsl", ShaderTarget::HS });
+    ShaderResult tds = ctx.shaders->Compile({ L"TessDS.hlsl", ShaderTarget::DS });
+    if (!vs.ok || !ps.ok || !tvs.ok || !ths.ok || !tds.ok)
         return false;
 
     auto pso = PipelineBuilder(ctx.rootSignature)
@@ -28,13 +31,22 @@ bool ForwardPass::CreatePipelines(const RenderInitContext& ctx)
         .RenderTarget(kHdrFormat).DepthFormat(kDepthFormat)
         .Cull(D3D12_CULL_MODE_NONE)
         .TryBuild(ctx.device, L"Forward PSO");
-    if (!pso)
+    
+    auto tessPso = PipelineBuilder(ctx.rootSignature)
+        .VS(tvs.bytecode).HS(ths.bytecode).DS(tds.bytecode).PS(ps.bytecode).InputLayout(kVertexLayout)
+        .Topology(D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH)
+        .RenderTarget(kHdrFormat).DepthFormat(kDepthFormat)
+        .Cull(D3D12_CULL_MODE_NONE)
+        .TryBuild(ctx.device, L"Forward Tess PSO");
+    
+    if (!pso || !tessPso)
     {
         ctx.shaders->ReportError(PsoErrorKey(), "CreateGraphicsPipelineState failed (see D3D12 debug output)");
         return false;
     }
 
     ReplacePso(ctx, m_pso, std::move(pso));
+    ReplacePso(ctx, m_tessPso, std::move(tessPso));
     return true;
 }
 
@@ -43,10 +55,19 @@ void ForwardPass::Execute(RenderContext& ctx)
     ID3D12GraphicsCommandList* cmd = ctx.cmd;
     const RenderScene& scene = *ctx.scene;
 
-    cmd->SetPipelineState(m_pso.Get());
-
+    ID3D12PipelineState* current = nullptr;
     for (const DrawItem& d : scene.draws)
     {
+        const bool tess = IsTessellated(d);
+        ID3D12PipelineState* pso = tess ? m_tessPso.Get() : m_pso.Get();
+        if (pso != current)
+        {
+            cmd->SetPipelineState(pso);
+            cmd->IASetPrimitiveTopology(tess ? D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST
+                                             : D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            current = pso;
+        }
+
         cmd->SetGraphicsRootConstantBufferView(RP_Object, ctx.upload->Push(d.object));
         cmd->SetGraphicsRootConstantBufferView(RP_Material, ctx.upload->Push(d.material));
         cmd->SetGraphicsRootDescriptorTable(RP_MaterialTex, d.materialTable);
@@ -57,4 +78,5 @@ void ForwardPass::Execute(RenderContext& ctx)
         cmd->IASetIndexBuffer(&ibv);
         cmd->DrawIndexedInstanced(d.indexBuffer->Count(), 1, 0, 0, 0);
     }
+    cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }

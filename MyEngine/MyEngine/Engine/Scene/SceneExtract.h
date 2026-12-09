@@ -23,6 +23,16 @@ struct SceneView
 	uint32_t iblFlags = IBL_LUT | IBL_DIFFUSE | IBL_SPECULAR;
 
 	uint32_t debugView = DEBUG_VIEW_NONE;
+
+	float tessMaxFactor = 16.0f;
+	float tessMinDist = 1.0f;
+	float tessMaxDist = 10.0f;
+
+	bool showNormals = false;
+	float normalLength = 0.05f;
+
+	float normalWidth = 2.0f;
+	float normalBrightness = 2.0f;
 };
 
 // Scene + Assets → RenderScene (렌더러 입력 스냅샷)

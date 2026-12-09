@@ -63,6 +63,13 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.pickRequested = view.pickRequested;
 	out.pickX = view.pickX;
 	out.pickY = view.pickY;
+	out.showNormals = view.showNormals;
+	out.normalLength = view.normalLength;
+	out.normalWidth = view.normalWidth;
+	out.normalBrightness = view.normalBrightness;
 
 	out.frame.debugView = view.debugView;
+	out.frame.tessMaxFactor = view.tessMaxFactor;
+	out.frame.tessMinDist = view.tessMinDist;
+	out.frame.tessMaxDist = view.tessMaxDist;
 }
