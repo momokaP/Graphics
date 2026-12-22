@@ -86,6 +86,7 @@ void Renderer::Init(const Desc& desc)
             m_forwardPass.Init(ctx);
             m_wireframePass.Init(ctx);
             m_idPass.Init(ctx);
+            m_exposurePass.Init(ctx);
             m_bloomPass.Init(ctx);
             m_tonemapPass.Init(ctx);
         });
@@ -264,10 +265,12 @@ void Renderer::RecordFrame(const RenderScene& scene)
                 RecordPickCopy(cmd, scene.pickX, scene.pickY);
             }
 
-            m_sceneColor.Transition(cmd, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            m_sceneColor.Transition(cmd, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
         }
 
         // ════ 후처리 ════
+        run(m_exposurePass);
+        targets.exposure = m_exposurePass.ExposureSrv();
         run(m_bloomPass);
         targets.bloom = &m_bloomPass.Output();
 
@@ -380,7 +383,7 @@ bool Renderer::CreateAllPipelines()
 
 std::vector<RenderPass*> Renderer::AllPasses()
 {
-    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_bloomPass, &m_tonemapPass, &m_normalsPass };
+    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_exposurePass, &m_bloomPass, &m_tonemapPass, &m_normalsPass };
 }
 
 bool Renderer::BuildPass(RenderPass& pass, const RenderInitContext& ctx)

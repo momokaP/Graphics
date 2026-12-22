@@ -48,14 +48,20 @@ void TonemapPass::Execute(RenderContext& ctx)
     cmd->RSSetViewports(1, &scene.viewport);
     cmd->RSSetScissorRects(1, &scene.scissor);
 
+    const PostSettings& s = scene.post;
     hlsl::PostConstants pc{};
     pc.invSize = DirectX::SimpleMath::Vector2(1.0f / t.width, 1.0f / t.height);
-    pc.strength = scene.post.bloomStrength;
-    pc.exposure = scene.post.exposure;
+    pc.bloomParam = s.bloomStrength;
+    pc.exposure = s.exposure;
+    pc.tonemapper = uint32_t(s.tonemapper);
+    pc.flags = (s.autoExposure ? POST_FLAG_AUTO_EXPOSURE : 0u)
+        | (s.showFalseColor ? POST_FLAG_FALSE_COLOR : 0u)
+        | (s.showHistogram ? POST_FLAG_HISTOGRAM : 0u);
 
     cmd->SetPipelineState(m_pso.Get());
     cmd->SetGraphicsRoot32BitConstants(RP_PassConstants, kPostConstantCount, &pc, 0);
     cmd->SetGraphicsRootDescriptorTable(RP_Tex0, t.sceneColor->srv.gpu);
     cmd->SetGraphicsRootDescriptorTable(RP_Tex1, t.bloom->srv.gpu);
+    cmd->SetGraphicsRootDescriptorTable(RP_Tex2, t.exposure);
     cmd->DrawInstanced(3, 1, 0, 0);
 }

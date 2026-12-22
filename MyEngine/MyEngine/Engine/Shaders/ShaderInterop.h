@@ -73,6 +73,27 @@ namespace hlsl
 #define DEBUG_VIEW_METALLIC  6
 #define DEBUG_VIEW_AO        7
 
+// ── 후처리 ──
+#define TONEMAP_CLAMP          0
+#define TONEMAP_ACES_NARKOWICZ 1
+#define TONEMAP_ACES_FITTED    2
+#define TONEMAP_AGX            3
+#define TONEMAP_PBR_NEUTRAL    4
+
+#define POST_FLAG_AUTO_EXPOSURE 0x1u
+#define POST_FLAG_FALSE_COLOR   0x2u
+#define POST_FLAG_HISTOGRAM     0x4u
+#define POST_FLAG_KARIS         0x8u     // 블룸 첫 다운샘플: 반딧불(firefly) 억제
+
+// ── 자동 노출 ──
+#define HISTOGRAM_BINS        256        // = 히스토그램 CS의 스레드 그룹 크기 (16×16)
+#define EXPOSURE_ADAPTED_LUM  0          // 노출 버퍼(float 배열)의 칸 배치
+#define EXPOSURE_VALUE        1          //   톤매핑이 곱하는 노출
+#define EXPOSURE_TARGET_LUM   2
+#define EXPOSURE_ADAPTED_BIN  3          //   오버레이에 표시할 위치
+#define EXPOSURE_HIST_OFFSET  4          //   정규화된 히스토그램 256칸
+#define EXPOSURE_BUFFER_COUNT (EXPOSURE_HIST_OFFSET + HISTOGRAM_BINS)
+
 INTEROP_BEGIN
 
 struct Light                        // 48 B
@@ -114,12 +135,12 @@ struct MaterialConstants            // 96 B
 // b3: 패스 파라미터 (루트 상수 8개 = 32 B)
 struct PostConstants
 {
-    float2 invSize;      // 그리는 대상의 1/해상도
-    float2 direction;    // 블러 방향
-    float  threshold;
-    float  strength;
-    float  exposure;
-    float  _pad;
+    float2 invSize;        // 출력 대상의 1/해상도 (SV_Position → UV)
+    float2 srcTexelSize;   // 입력 텍스처의 1/해상도 (필터 탭 간격)
+    float  bloomParam;     // 블룸 업샘플: 필터 반경(텍셀) / 톤매핑: 블룸 세기
+    float  exposure;       // 톤매핑: 수동 노출 (자동 노출이 꺼졌을 때)
+    uint   tonemapper;     // TONEMAP_*
+    uint   flags;          // POST_FLAG_*
 };
 
 // b4: 디버그 파라미터 (루트 상수 8개 = 32 B)
@@ -130,6 +151,14 @@ struct DebugConstants
     float2 viewportSize; 
     uint objectId;
     float lineLength;
+};
+
+// 자동 노출 계산 셰이더 루트 상수 (12개 = 48 B)
+struct ExposureConstants
+{
+    uint originX; uint originY; uint width; uint height;
+    float minLogLum; float logLumRange; float lowPercent; float highPercent;
+    float deltaTime; float exposureCompensation; float adaptSpeedUp; float adaptSpeedDown;
 };
 
 INTEROP_END
@@ -151,6 +180,7 @@ namespace hlsl
     static_assert(offsetof(MaterialConstants, uvScale) == 64, "MaterialConstants layout");
     static_assert(offsetof(MaterialConstants, alphaCutoff) == 80, "MaterialConstants layout");
     static_assert(sizeof(PostConstants) == 32, "PostConstants: 루트 상수 8개");
+    static_assert(sizeof(ExposureConstants) == 48, "ExposureConstants: 루트 상수 12개");
     static_assert(sizeof(DebugConstants) == 32, "DebugConstants: 루트 상수 8개");
     static_assert(offsetof(DebugConstants, objectId) == 24, "IdPass 루트 상수 오프셋");
     static_assert(MAT_TEX_HEIGHT == (1u << MAT_SLOT_HEIGHT) && MAT_TEX_ALL == ((1u << MAT_SLOT_COUNT) - 1),

@@ -38,6 +38,7 @@ struct RenderTargets
     GpuResource* backBuffer = nullptr;
     D3D12_CPU_DESCRIPTOR_HANDLE backBufferRtv{};
     UINT width = 0, height = 0;            // 창 크기
+    D3D12_GPU_DESCRIPTOR_HANDLE exposure{}; // AutoExposurePass 실행 뒤에 채워짐 (노출 버퍼 SRV)
 };
 
 // Execute 때 패스에 주는 것: 기록할 커맨드 리스트와 이번 프레임의 데이터

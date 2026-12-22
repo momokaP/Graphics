@@ -33,6 +33,10 @@ struct SceneView
 
 	float normalWidth = 2.0f;
 	float normalBrightness = 2.0f;
+
+	float deltaTime = 0.016f;
+	bool showFalseColor = false;
+	bool showHistogram = false;
 };
 
 // Scene + Assets → RenderScene (렌더러 입력 스냅샷)

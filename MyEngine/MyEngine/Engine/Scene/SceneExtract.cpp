@@ -50,10 +50,23 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.specularMap = &assets.GetTexture(scene.environment.specularMap);
 
 	// ── 후처리 (씬 설정 → 렌더러 설정) ──
+	out.post.autoExposure = scene.post.autoExposure;
 	out.post.exposure = scene.post.exposure;
-	out.post.bloomThreshold = scene.post.bloomThreshold;
+	out.post.exposureCompensation = scene.post.exposureCompensation;
+	out.post.minLogLum = scene.post.minLogLum;
+	out.post.maxLogLum = scene.post.maxLogLum;
+	out.post.lowPercent = scene.post.lowPercent;
+	out.post.highPercent = scene.post.highPercent;
+	out.post.adaptSpeedUp = scene.post.adaptSpeedUp;
+	out.post.adaptSpeedDown = scene.post.adaptSpeedDown;
 	out.post.bloomStrength = scene.post.bloomStrength;
-	out.post.bloomBlurCount = scene.post.bloomBlurCount;
+	out.post.bloomRadius = scene.post.bloomRadius;
+	out.post.bloomMips = scene.post.bloomMips;
+	out.post.tonemapper = scene.post.tonemapper;
+	
+	out.post.deltaTime = view.deltaTime;
+	out.post.showFalseColor = view.showFalseColor;
+	out.post.showHistogram = view.showHistogram;
 
 	// ── 뷰 ──
 	out.viewport = view.viewport;

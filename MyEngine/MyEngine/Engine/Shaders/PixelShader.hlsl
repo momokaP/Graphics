@@ -86,6 +86,15 @@ float4 main(PSInput input) : SV_TARGET
     metallic = saturate(metallic);
     roughness = clamp(roughness, kMinRoughness, 1.0);
     
+    // ── 스페큘러 AA: 픽셀 안의 노멀 변화만큼 roughness를 키워 하이라이트가 픽셀보다 작아지지 않게 ──
+    {
+        float3 dndx = ddx(N), dndy = ddy(N);
+        float variance = 0.25 * (dot(dndx, dndx) + dot(dndy, dndy));
+        float kernel = min(2.0 * variance, 0.18);
+        float a2 = roughness * roughness * roughness * roughness;
+        roughness = sqrt(sqrt(saturate(a2 + kernel)));
+    }
+    
     float3 emissive = mat.emissive;
     if (textureFlags & MAT_TEX_EMISSIVE)
         emissive *= g_emissiveMap.Sample(g_anisoWrap, uv).rgb;

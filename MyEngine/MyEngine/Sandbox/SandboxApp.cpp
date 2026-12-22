@@ -151,6 +151,8 @@ void SandboxApp::OnUpdate(float dt)
 {
 	using namespace DirectX;
 
+	m_view.deltaTime = dt;
+
 	// ── 프레임 상수: 카메라 ──
 	CameraInput in;
 	const ImGuiIO& io = ImGui::GetIO();

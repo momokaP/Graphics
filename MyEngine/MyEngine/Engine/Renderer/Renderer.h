@@ -21,6 +21,7 @@
 #include "Renderer/Passes/IdPass.h"
 #include "Renderer/Passes/BrdfLutPass.h"
 #include "Renderer/Passes/NormalsPass.h"
+#include "Renderer/Passes/AutoExposurePass.h"
 #include "Renderer/ShaderHotReloader.h"
 
 struct RenderScene;
@@ -123,6 +124,7 @@ private:
     ForwardPass m_forwardPass;
     WireframePass m_wireframePass;
     NormalsPass m_normalsPass;
+    AutoExposurePass m_exposurePass;
     BloomPass   m_bloomPass;
     TonemapPass m_tonemapPass;
     UIPass      m_uiPass;

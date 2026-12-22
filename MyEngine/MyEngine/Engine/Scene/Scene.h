@@ -22,10 +22,19 @@ struct Environment
 
 struct PostProcess
 {
-	float exposure = 1.0f;
-	float bloomThreshold = 1.0f;
-	float bloomStrength = 0.1f;
-	int bloomBlurCount = 2;
+	// 노출
+	bool  autoExposure = true;
+	float exposure = 1.0f;               // 수동 모드
+	float exposureCompensation = 0.0f;   // EV (자동 모드 보정)
+	float minLogLum = -8.0f, maxLogLum = 4.0f;
+	float lowPercent = 0.5f, highPercent = 0.95f;
+	float adaptSpeedUp = 3.0f, adaptSpeedDown = 1.0f;
+	// 블룸
+	float bloomStrength = 0.04f;
+	float bloomRadius = 1.0f;
+	int   bloomMips = 6;
+	// 톤매핑
+	int   tonemapper = TONEMAP_ACES_FITTED;
 };
 
 struct Scene

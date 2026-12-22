@@ -101,6 +101,19 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> PipelineBuilder::TryBuild(ID3D12Devi
     return pso;
 }
 
+PipelineBuilder& PipelineBuilder::AdditiveBlend()
+{
+    auto& rt = m_desc.BlendState.RenderTarget[0];
+    rt.BlendEnable = TRUE;
+    rt.SrcBlend = D3D12_BLEND_ONE;
+    rt.DestBlend = D3D12_BLEND_ONE;
+    rt.BlendOp = D3D12_BLEND_OP_ADD;
+    rt.SrcBlendAlpha = D3D12_BLEND_ONE;
+    rt.DestBlendAlpha = D3D12_BLEND_ONE;
+    rt.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+    return *this;
+}
+
 Microsoft::WRL::ComPtr<ID3D12PipelineState> TryBuildCompute(ID3D12Device* device, ID3D12RootSignature* rootSignature, const std::vector<uint8_t>& cs, const wchar_t* name)
 {
     D3D12_COMPUTE_PIPELINE_STATE_DESC d = {};

@@ -135,6 +135,9 @@
     <ClCompile Include="Engine\Renderer\Passes\NormalsPass.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Renderer\Passes\AutoExposurePass.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h">
@@ -284,6 +287,9 @@
     <ClInclude Include="Engine\Renderer\Passes\NormalsPass.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Renderer\Passes\AutoExposurePass.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
@@ -326,6 +332,11 @@
     <None Include="Engine\Shaders\DebugLines.hlsli" />
     <None Include="Engine\Shaders\NormalsGS.hlsl" />
     <None Include="Engine\Shaders\NormalsPS.hlsl" />
+    <None Include="Engine\Shaders\BloomDownPS.hlsl" />
+    <None Include="Engine\Shaders\BloomUpPS.hlsl" />
+    <None Include="Engine\Shaders\LumHistogramCS.hlsl" />
+    <None Include="Engine\Shaders\LumAverageCS.hlsl" />
+    <None Include="Engine\Shaders\Tonemap.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />

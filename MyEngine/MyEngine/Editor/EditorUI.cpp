@@ -320,11 +320,26 @@ void EditorUI::DrawSceneSettings(EditorContext& ctx)
 	if (isSpot)
 		ImGui::SliderFloat("Spot Power", &s.light.spotPower, 1.0f, 512.0f);
 
-	ImGui::SeparatorText("Post Process");
-	ImGui::SliderFloat("Exposure", &s.post.exposure, 0.1f, 5.0f);
-	ImGui::SliderFloat("Bloom Threshold", &s.post.bloomThreshold, 0.0f, 3.0f);
-	ImGui::SliderFloat("Bloom Strength", &s.post.bloomStrength, 0.0f, 3.0f);
-	ImGui::SliderInt("Bloom Blur Count", &s.post.bloomBlurCount, 0, 8);
+	ImGui::SeparatorText("Exposure");
+	ImGui::Checkbox("Auto Exposure", &s.post.autoExposure);
+	if (s.post.autoExposure)
+	{
+		ImGui::SliderFloat("Compensation (EV)", &s.post.exposureCompensation, -4.0f, 4.0f, "%.1f");
+		ImGui::DragFloatRange2("Log2 Lum Range", &s.post.minLogLum, &s.post.maxLogLum, 0.1f, -16.0f, 16.0f);
+		ImGui::DragFloatRange2("Percent", &s.post.lowPercent, &s.post.highPercent, 0.005f, 0.0f, 1.0f);
+		ImGui::SliderFloat("Adapt Up", &s.post.adaptSpeedUp, 0.1f, 10.0f);
+		ImGui::SliderFloat("Adapt Down", &s.post.adaptSpeedDown, 0.1f, 10.0f);
+	}
+	else
+		ImGui::SliderFloat("Exposure", &s.post.exposure, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+
+	ImGui::SeparatorText("Bloom");
+	ImGui::SliderFloat("Strength", &s.post.bloomStrength, 0.0f, 0.3f);
+	ImGui::SliderFloat("Radius", &s.post.bloomRadius, 0.5f, 3.0f);
+	ImGui::SliderInt("Mips", &s.post.bloomMips, 1, 6);
+
+	ImGui::SeparatorText("Tonemap");
+	ImGui::Combo("Tonemapper", &s.post.tonemapper, "Clamp\0ACES (Narkowicz)\0ACES Fitted\0AgX\0PBR Neutral\0");
 }
 
 void EditorUI::DrawRenderSettings(EditorContext& ctx)
@@ -377,6 +392,9 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 	ImGui::SliderFloat("Length", &ctx.view.normalLength, 0.005f, 0.3f, "%.3f", ImGuiSliderFlags_Logarithmic);
 	ImGui::SliderFloat("Width (px)", &ctx.view.normalWidth, 1.0f, 8.0f, "%.1f");
 	ImGui::SliderFloat("Brightness", &ctx.view.normalBrightness, 0.5f, 8.0f, "%.1f");
+
+	ImGui::Checkbox("Luminance False Color", &ctx.view.showFalseColor);
+	ImGui::Checkbox("Histogram Overlay", &ctx.view.showHistogram);
 
 	int dv = int(ctx.view.debugView);
 	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0"))
