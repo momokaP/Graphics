@@ -13,8 +13,6 @@ public:
     void CreateRenderTarget(ID3D12Device* device, DescriptorHeap& rtvHeap, DescriptorHeap& srvHeap,
         UINT width, UINT height, DXGI_FORMAT format,
         const float clearColor[4], const wchar_t* name);
-    void CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap,
-        UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name);
 
     // ── 파일에서 로드 ──
     // 업로드가 끝난 뒤(upload.End().wait()) CreateSrv를 호출할 것
@@ -37,9 +35,15 @@ public:
     void WriteSrvTo(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst) const;
     static void WriteNullSrv(ID3D12Device* debice, D3D12_CPU_DESCRIPTOR_HANDLE dst);
 
+    // 깊이 버퍼. srvHeap을 주면 타입리스로 만들어 셰이더에서도 읽을 수 있게 (R32_FLOAT SRV)
+    void CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, DescriptorHeap* srvHeap,
+        UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name);
+
 private:
     void WriteSrv(ID3D12Device* device);
 
     float m_clearColor[4] = {};
     bool  m_isCube = false;
+
+    DXGI_FORMAT m_srvFormat = DXGI_FORMAT_UNKNOWN;
 };

@@ -5,6 +5,31 @@
 #include <directxtk12/WICTextureLoader.h>
 #include <directxtk12/DDSTextureLoader.h>
 
+namespace
+{
+    DXGI_FORMAT DepthToTypeless(DXGI_FORMAT f)
+    {
+        switch (f)
+        {
+        case DXGI_FORMAT_D32_FLOAT: return DXGI_FORMAT_R32_TYPELESS;
+        case DXGI_FORMAT_D24_UNORM_S8_UINT: return DXGI_FORMAT_R24G8_TYPELESS;
+        case DXGI_FORMAT_D16_UNORM: return DXGI_FORMAT_R16_TYPELESS;
+        default: return f;
+        }
+    }
+
+    DXGI_FORMAT DepthToSrv(DXGI_FORMAT f)
+    {
+        switch (f)
+        {
+        case DXGI_FORMAT_D32_FLOAT: return DXGI_FORMAT_R32_FLOAT;
+        case DXGI_FORMAT_D24_UNORM_S8_UINT: return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+        case DXGI_FORMAT_D16_UNORM: return DXGI_FORMAT_R16_UNORM;
+        default: return f;
+        }
+    }
+}
+
 void Texture::CreateRenderTarget(ID3D12Device* device, DescriptorHeap& rtvHeap, DescriptorHeap& srvHeap,
     UINT width, UINT height, DXGI_FORMAT format,
     const float clearColor[4], const wchar_t* name)
@@ -29,29 +54,6 @@ void Texture::CreateRenderTarget(ID3D12Device* device, DescriptorHeap& rtvHeap, 
     if (!srv.IsValid()) srv = srvHeap.Allocate();
     device->CreateRenderTargetView(m_resource.Get(), nullptr, rtv.cpu);
     WriteSrv(device);
-}
-
-void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap,
-    UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name)
-{
-    D3D12_CLEAR_VALUE clear = {};
-    clear.Format = format;
-    clear.DepthStencil.Depth = 1.0f;
-
-    auto heap = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
-    auto desc = CD3DX12_RESOURCE_DESC::Tex2D(format, width, height, 1, 1, 1, 0,
-        D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
-
-    m_state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
-    ThrowIfFailed(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_state,
-        &clear, IID_PPV_ARGS(m_resource.ReleaseAndGetAddressOf())));
-    SetName(name);
-
-    if (!dsv.IsValid()) dsv = dsvHeap.Allocate();
-    D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
-    dsvDesc.Format = format;
-    dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-    device->CreateDepthStencilView(m_resource.Get(), &dsvDesc, dsv.cpu);
 }
 
 bool Texture::LoadWIC(ID3D12Device* device, DirectX::ResourceUploadBatch& upload,
@@ -124,7 +126,7 @@ void Texture::WriteSrvTo(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst) 
     const D3D12_RESOURCE_DESC d = m_resource->GetDesc();
     D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
     desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    desc.Format = d.Format;
+    desc.Format = (m_srvFormat != DXGI_FORMAT_UNKNOWN) ? m_srvFormat : d.Format;
     if (m_isCube)
     {
         desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
@@ -146,6 +148,37 @@ void Texture::WriteNullSrv(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst
     d.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     d.Texture2D.MipLevels = 1;
     device->CreateShaderResourceView(nullptr, &d, dst);
+}
+
+void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, DescriptorHeap* srvHeap, UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name)
+{
+    D3D12_CLEAR_VALUE clear = {};
+    clear.Format = format; // 클리어 값은 DSV 포맷(D32_FLOAT)으로
+    clear.DepthStencil.Depth = 1.0f;
+
+    const bool readable = (srvHeap != nullptr);
+    auto heap = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
+    auto desc = CD3DX12_RESOURCE_DESC::Tex2D(readable ? DepthToTypeless(format) : format,
+        width, height, 1, 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+
+    m_state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+    ThrowIfFailed(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_state,
+        &clear, IID_PPV_ARGS(m_resource.ReleaseAndGetAddressOf())));
+    SetName(name);
+    m_isCube = false;
+
+    if (!dsv.IsValid()) dsv = dsvHeap.Allocate();
+    D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+    dsvDesc.Format = format;
+    dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+    device->CreateDepthStencilView(m_resource.Get(), &dsvDesc, dsv.cpu);
+
+    if (readable)
+    {
+        m_srvFormat = DepthToSrv(format);
+        if (!srv.IsValid()) srv = srvHeap->Allocate();
+        WriteSrv(device);
+    }
 }
 
 void Texture::WriteSrv(ID3D12Device* device)

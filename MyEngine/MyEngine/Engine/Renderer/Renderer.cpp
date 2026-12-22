@@ -82,6 +82,7 @@ void Renderer::Init(const Desc& desc)
         {
             RenderInitContext ctx = MakeInitContext(&upload);
             m_brdfLutPass.Init(ctx);
+            m_shadowPass.Init(ctx);
             m_skyboxPass.Init(ctx);
             m_forwardPass.Init(ctx);
             m_wireframePass.Init(ctx);
@@ -220,13 +221,16 @@ void Renderer::RecordFrame(const RenderScene& scene)
         
         if (m_brdfLutPass.NeedsUpdate())
             run(m_brdfLutPass);
-        
+
+        cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        run(m_shadowPass);
+
         cmd->SetGraphicsRootConstantBufferView(RP_Frame, m_uploadAlloc.Push(scene.frame));
         cmd->SetGraphicsRootDescriptorTable(RP_EnvMap, scene.envMap->srv.gpu);
         cmd->SetGraphicsRootDescriptorTable(RP_Irradiance, scene.irradianceMap->srv.gpu);
         cmd->SetGraphicsRootDescriptorTable(RP_Specular, scene.specularMap->srv.gpu);
         cmd->SetGraphicsRootDescriptorTable(RP_BrdfLut, m_brdfLutPass.Lut().srv.gpu);
-        cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        cmd->SetGraphicsRootDescriptorTable(RP_ShadowMap, m_shadowPass.ShadowMap().srv.gpu);
 
         // ════ 씬 (HDR) ════
         {
@@ -383,7 +387,7 @@ bool Renderer::CreateAllPipelines()
 
 std::vector<RenderPass*> Renderer::AllPasses()
 {
-    return { &m_brdfLutPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_exposurePass, &m_bloomPass, &m_tonemapPass, &m_normalsPass };
+    return { &m_brdfLutPass, &m_shadowPass, &m_skyboxPass, &m_forwardPass, &m_wireframePass, &m_idPass, &m_exposurePass, &m_bloomPass, &m_tonemapPass, &m_normalsPass };
 }
 
 bool Renderer::BuildPass(RenderPass& pass, const RenderInitContext& ctx)
@@ -445,7 +449,7 @@ RenderInitContext Renderer::MakeInitContext(DirectX::ResourceUploadBatch* upload
 void Renderer::CreateSizeDependentTargets(UINT width, UINT height)
 {
     RenderInitContext ctx = MakeInitContext();
-    m_depth.CreateDepth(ctx.device, m_dsvHeap, width, height, kDepthFormat, L"SceneDepth");
+    m_depth.CreateDepth(ctx.device, m_dsvHeap, &m_srvHeap, width, height, kDepthFormat, L"SceneDepth");
     m_sceneColor.CreateRenderTarget(ctx.device, m_rtvHeap, m_srvHeap,
         width, height, kHdrFormat, kSceneClear, L"SceneColor");
     m_bloomPass.Resize(ctx, width, height);
@@ -488,10 +492,12 @@ void Renderer::CreateRootSignature()
         .Table(SRV, 1, 6, PS, STATIC)                   // RP_Specular
         .Table(SRV, 1, 7, PS, STATIC)                   // RP_BrdfLut
         .Table(SRV, MAT_SLOT_COUNT, 0, ALL, STATIC, 1)  // RP_MaterialTex (space1)
+        .Table(SRV, 1, 8, PS, STATIC)
         .StaticSampler(PointClamp(0, ALL))
         .StaticSampler(LinearClamp(1, ALL))
         .StaticSampler(LinearWrap(2, ALL))
         .StaticSampler(AnisoWrap(3, 16, ALL))
+        .StaticSampler(ShadowCompare(4, PS))
         .Flags(D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     assert(rs.ParamCount() == RP_Count);
     m_rootSignature = rs.Build(m_gfx.Device(), L"Engine RootSig");

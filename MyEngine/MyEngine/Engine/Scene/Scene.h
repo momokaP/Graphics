@@ -37,6 +37,17 @@ struct PostProcess
 	int   tonemapper = TONEMAP_ACES_FITTED;
 };
 
+struct ShadowSettings
+{
+	bool  enabled = true;
+	DirectX::SimpleMath::Vector3 center{ 0.0f, 0.0f, 1.0f };   // 그림자를 덮을 영역의 중심
+	float extent = 5.0f;          // 중심에서 각 방향 반경 (m)
+	float bias = 0.0005f;         // 깊이 단위 (0~1 = 0~4×extent)
+	float slopeBias = 0.0005f;
+	float normalOffset = 1.5f;    // 그림자 맵 텍셀 단위
+	int   pcfRadius = 1;          // 0 = 하드웨어 2×2만, 1 = 3×3, 2 = 5×5
+};
+
 struct Scene
 {
 	std::vector<Entity> entities;
@@ -46,6 +57,7 @@ struct Scene
 
 	Environment environment;
 	PostProcess post;
+	ShadowSettings shadow;
 
 	size_t Add(std::string name, MeshHandle mesh, MaterialHandle material, const Transform& t = {})
 	{

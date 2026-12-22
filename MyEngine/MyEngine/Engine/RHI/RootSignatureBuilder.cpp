@@ -112,4 +112,14 @@ namespace StaticSamplers
         s.ShaderVisibility = vis;
         return s;
     }
+    D3D12_STATIC_SAMPLER_DESC ShadowCompare(UINT reg, D3D12_SHADER_VISIBILITY vis)
+    {
+        // 비교 + 선형: 2×2 텍셀을 각각 비교한 결과(0/1)를 보간 → 하드웨어 2×2 PCF
+        CD3DX12_STATIC_SAMPLER_DESC s(reg, D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT,
+            D3D12_TEXTURE_ADDRESS_MODE_BORDER, D3D12_TEXTURE_ADDRESS_MODE_BORDER, D3D12_TEXTURE_ADDRESS_MODE_BORDER);
+        s.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL; // 내 깊이 ≤ 맵 깊이 → 1 (빛 받음)
+        s.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE; // 맵 밖 = 깊이 1 = 항상 빛 받음
+        s.ShaderVisibility = vis;
+        return s;
+    }
 }

@@ -12,6 +12,7 @@
 #include "RHI/GpuProfiler.h"
 
 #include "Renderer/RenderContext.h"
+#include "Renderer/ShaderHotReloader.h"
 #include "Renderer/Passes/SkyboxPass.h"
 #include "Renderer/Passes/ForwardPass.h"
 #include "Renderer/Passes/WireframePass.h"
@@ -22,7 +23,7 @@
 #include "Renderer/Passes/BrdfLutPass.h"
 #include "Renderer/Passes/NormalsPass.h"
 #include "Renderer/Passes/AutoExposurePass.h"
-#include "Renderer/ShaderHotReloader.h"
+#include "Renderer/Passes/ShadowPass.h"
 
 struct RenderScene;
 namespace DirectX { class ResourceUploadBatch; }
@@ -79,6 +80,8 @@ public:
     const Texture& BrdfLut() const { return m_brdfLutPass.Lut(); }
     void RegenerateBrdfLut() { m_brdfLutPass.Invalidate(); }
 
+    const Texture& ShadowMap() const { return m_shadowPass.ShadowMap(); }
+
 private:
     void CreateRootSignature();
     void CreateSizeDependentTargets(UINT width, UINT height);
@@ -120,6 +123,7 @@ private:
 
     // 패스 (실행 순서대로 선언)
     BrdfLutPass m_brdfLutPass;
+    ShadowPass m_shadowPass;
     SkyboxPass  m_skyboxPass;
     ForwardPass m_forwardPass;
     WireframePass m_wireframePass;

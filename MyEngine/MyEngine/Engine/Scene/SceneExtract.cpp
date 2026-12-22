@@ -85,4 +85,24 @@ void ExtractRenderScene(const Scene& scene, const AssetManager& assets, const Sc
 	out.frame.tessMaxFactor = view.tessMaxFactor;
 	out.frame.tessMinDist = view.tessMinDist;
 	out.frame.tessMaxDist = view.tessMaxDist;
+
+	{
+		using namespace DirectX;
+		using namespace DirectX::SimpleMath;
+		const ShadowSettings& sh = scene.shadow;
+		Vector3 dir = scene.light.direction;
+		dir.Normalize();
+		const float R = sh.extent;
+		const Vector3 up = (fabs(dir.y) > 0.99f) ? Vector3::UnitZ : Vector3::UnitY;
+		const Matrix lightView = XMMatrixLookToLH(sh.center - dir * (2.0f * R), dir, up);
+		const Matrix lightProj = XMMatrixOrthographicLH(2.0f * R, 2.0f * R, 0.0f, 4.0f * R);
+		
+		out.frame.lightViewProj = lightView * lightProj;
+		out.frame.shadowBias = sh.bias;
+		out.frame.shadowSlopeBias = sh.slopeBias;
+		out.frame.shadowNormalOffset = sh.normalOffset;
+		out.frame.shadowTexelWorld = 2.0f * R / SHADOW_MAP_SIZE; // 텍셀 하나의 월드 크기
+		out.frame.shadowPcfRadius = uint32_t(sh.pcfRadius);
+		out.frame.shadowEnabled = (sh.enabled && scene.lightType == 0) ? 1u : 0u;
+	}
 }

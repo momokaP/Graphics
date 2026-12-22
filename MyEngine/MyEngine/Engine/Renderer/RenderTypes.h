@@ -19,6 +19,7 @@ enum RootParam : UINT
     RP_Specular,         // t6  전역
     RP_BrdfLut,          // t7  전역
     RP_MaterialTex,      // t0~t4 space1: 머티리얼 텍스처 테이블 (MAT_SLOT_COUNT칸)
+    RP_ShadowMap,        // t8  방향광 그림자 맵 (R32_FLOAT)
     RP_Count
 };
 

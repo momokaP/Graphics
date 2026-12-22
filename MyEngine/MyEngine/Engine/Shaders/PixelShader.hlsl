@@ -37,6 +37,31 @@ float2 ParallaxOcclusion(float2 uv, float3 Vts, float scale, float maxSteps)
     return lerp(cur, prev, w);
 }
 
+// 방향광 그림자 (1 = 빛 받음, 0 = 그림자). Ng = 지오메트리 노멀 (노멀 맵 전)
+float ShadowFactor(float3 posWorld, float3 Ng, float3 L)
+{
+    float NdotL = saturate(dot(Ng, L));
+    
+    float3 p = posWorld + Ng * (g_frame.shadowNormalOffset * g_frame.shadowTexelWorld * (1.0 - NdotL));
+    
+    float4 lp = mul(float4(p, 1.0), g_frame.lightViewProj);
+    float3 ndc = lp.xyz / lp.w;
+    float2 uv = ndc.xy * float2(0.5, -0.5) + 0.5;
+    if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0)
+        return 1.0;
+
+    float tanTheta = sqrt(1.0 - NdotL * NdotL) / max(NdotL, 0.05);
+    float z = ndc.z - (g_frame.shadowBias + g_frame.shadowSlopeBias * min(tanTheta, 10.0));
+
+    float texel = 1.0 / SHADOW_MAP_SIZE;
+    int r = int(g_frame.shadowPcfRadius);
+    float sum = 0.0;
+    for (int y = -r; y <= r; ++y)
+        for (int x = -r; x <= r; ++x)
+            sum += g_shadowMap.SampleCmpLevelZero(g_shadowCmp, uv + float2(x, y) * texel, z);
+    return sum / float((2 * r + 1) * (2 * r + 1));
+}
+
 float4 main(PSInput input) : SV_TARGET
 {
     MaterialConstants mat = g_material;
@@ -99,6 +124,10 @@ float4 main(PSInput input) : SV_TARGET
     if (textureFlags & MAT_TEX_EMISSIVE)
         emissive *= g_emissiveMap.Sample(g_anisoWrap, uv).rgb;
     
+    float shadow = 1.0;
+    if(g_frame.shadowEnabled)
+        shadow = ShadowFactor(input.posWorld, Ng, -normalize(g_frame.lights[0].direction));
+    
     // ── 직접광 ──
         float3 direct = 0.0;
     int i = 0;
@@ -106,7 +135,7 @@ float4 main(PSInput input) : SV_TARGET
     for (i = 0; i < NUM_DIR_LIGHTS; ++i)
     {
         Light Lt = g_frame.lights[i];
-        direct += CookTorrance(N, V, -Lt.direction, Lt.strength, baseColor, metallic, roughness);
+        direct += CookTorrance(N, V, -Lt.direction, Lt.strength, baseColor, metallic, roughness) * shadow;
     }
     [unroll]
     for (i = NUM_DIR_LIGHTS; i < NUM_DIR_LIGHTS + NUM_POINT_LIGHTS; ++i)
@@ -196,6 +225,8 @@ float4 main(PSInput input) : SV_TARGET
             return float4(metallic.xxx, 1);
         case DEBUG_VIEW_AO:
             return float4(ao.xxx, 1);
+        case DEBUG_VIEW_SHADOW:
+            return float4(shadow.xxx, 1);
     }
     return float4(color, 1.0);
 }

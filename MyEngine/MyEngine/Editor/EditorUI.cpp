@@ -307,6 +307,17 @@ void EditorUI::DrawSceneSettings(EditorContext& ctx)
 	ImGui::RadioButton("Point", &s.lightType, 1);       ImGui::SameLine();
 	ImGui::RadioButton("Spot", &s.lightType, 2);
 	
+	ImGui::SeparatorText("Shadow (Directional)");
+	auto& sh = s.shadow;
+	ImGui::Checkbox("Enabled##shadow", &sh.enabled);
+	ImGui::DragFloat3("Center##shadow", &sh.center.x, 0.05f);
+	ImGui::SliderFloat("Extent", &sh.extent, 1.0f, 30.0f);
+	ImGui::SliderFloat("Bias", &sh.bias, 0.0f, 0.01f, "%.5f", ImGuiSliderFlags_Logarithmic);
+	ImGui::SliderFloat("Slope Bias", &sh.slopeBias, 0.0f, 0.01f, "%.5f", ImGuiSliderFlags_Logarithmic);
+	ImGui::SliderFloat("Normal Offset (texels)", &sh.normalOffset, 0.0f, 4.0f);
+	ImGui::SliderInt("PCF Radius", &sh.pcfRadius, 0, 3);
+	ImGui::Image((ImTextureID)ctx.renderer.ShadowMap().srv.gpu.ptr, ImVec2(160, 160));
+
 	const bool isDir = s.lightType == 0, isSpot = s.lightType == 2;
 	ImGui::DragFloat3("Strength", &s.light.strength.x, 0.01f, 0.0f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
 	if (!isDir)
@@ -397,7 +408,7 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 	ImGui::Checkbox("Histogram Overlay", &ctx.view.showHistogram);
 
 	int dv = int(ctx.view.debugView);
-	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0"))
+	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0Shadow\0"))
 		ctx.view.debugView = uint32_t(dv);
 }
 

@@ -138,6 +138,9 @@
     <ClCompile Include="Engine\Renderer\Passes\AutoExposurePass.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Renderer\Passes\ShadowPass.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h">
@@ -290,6 +293,9 @@
     <ClInclude Include="Engine\Renderer\Passes\AutoExposurePass.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Renderer\Passes\ShadowPass.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
@@ -337,6 +343,7 @@
     <None Include="Engine\Shaders\LumHistogramCS.hlsl" />
     <None Include="Engine\Shaders\LumAverageCS.hlsl" />
     <None Include="Engine\Shaders\Tonemap.hlsli" />
+    <None Include="Engine\Shaders\ShadowPS.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Copyright.txt" />
