@@ -69,8 +69,11 @@ void WireframePass::Execute(RenderContext& ctx)
     cmd->SetGraphicsRoot32BitConstants(RP_Debug, kDebugConstantCount, &dc, 0);
 
     ID3D12PipelineState* current = nullptr;
-    for (const DrawItem& d : scene.draws)
+    for (uint32_t idx : scene.cameraDraws)
     {
+        const DrawItem& d = scene.draws[idx];
+        const DrawConstantsGpu& cb = ctx.drawConstants[idx];
+
         const bool tess = IsTessellated(d);
         ID3D12PipelineState* pso = tess ? m_tessPso.Get() : m_pso.Get();
         if (pso != current)
@@ -81,8 +84,8 @@ void WireframePass::Execute(RenderContext& ctx)
             current = pso;
         }
 
-        cmd->SetGraphicsRootConstantBufferView(RP_Object, ctx.upload->Push(d.object));
-        cmd->SetGraphicsRootConstantBufferView(RP_Material, ctx.upload->Push(d.material));
+        cmd->SetGraphicsRootConstantBufferView(RP_Object, cb.object);
+        cmd->SetGraphicsRootConstantBufferView(RP_Material, cb.material);
         cmd->SetGraphicsRootDescriptorTable(RP_MaterialTex, d.materialTable);
 
         D3D12_VERTEX_BUFFER_VIEW vbv = d.vertexBuffer->VertexView();

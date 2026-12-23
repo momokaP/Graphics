@@ -152,4 +152,5 @@ private:
     ShaderHotReloader m_hotReload;
 
     GpuProfiler m_profiler;
+    std::vector<DrawConstantsGpu> m_drawConstants; // 프레임마다 다시 채움 (용량은 유지되어 재할당 없음)
 };

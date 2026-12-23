@@ -7,6 +7,7 @@ class AssetManager;
 struct SceneView;
 class Renderer;
 struct Transform;
+struct RenderScene;
 
 // 에디터가 한 프레임 동안 만지는 것들. 소유하지 않고 매 프레임 참조로 받는다.
 struct EditorContext
@@ -15,7 +16,7 @@ struct EditorContext
 	AssetManager& assets;
 	SceneView& view;
 	Renderer& renderer;
-	size_t lastDrawCount; // 직전 프레임 RenderScene::draws.size()
+	const RenderScene& lastFrame;
 };
 
 // 씬 편집 UI. 의존 방향: Editor → Engine (Engine은 Editor를 모른다)

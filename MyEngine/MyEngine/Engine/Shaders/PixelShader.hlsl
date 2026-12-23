@@ -37,29 +37,59 @@ float2 ParallaxOcclusion(float2 uv, float3 Vts, float scale, float maxSteps)
     return lerp(cur, prev, w);
 }
 
-// 방향광 그림자 (1 = 빛 받음, 0 = 그림자). Ng = 지오메트리 노멀 (노멀 맵 전)
-float ShadowFactor(float3 posWorld, float3 Ng, float3 L)
+// 캐스케이드 c 하나의 그림자 (1 = 빛 받음). 바이어스는 모두 이 캐스케이드의 텍셀 단위
+float SampleCascade(uint c, float3 posWorld, float3 Ng, float3 L, float NdotL, float tanTheta)
 {
-    float NdotL = saturate(dot(Ng, L));
-    
-    float3 p = posWorld + Ng * (g_frame.shadowNormalOffset * g_frame.shadowTexelWorld * (1.0 - NdotL));
-    
-    float4 lp = mul(float4(p, 1.0), g_frame.lightViewProj);
+    float tex = g_frame.cascadeTexelWorld[c];
+    float3 p = posWorld
+    + Ng * (g_frame.shadowNormalOffset * tex * (1.0 - NdotL)) // 노멀 오프셋
+    + L * ((g_frame.shadowBias + g_frame.shadowSlopeBias * min(tanTheta, 10.0)) * tex); // 빛 쪽으로 당김
+    float4 lp = mul(float4(p, 1.0f), g_frame.cascadeViewProj[c]);
     float3 ndc = lp.xyz / lp.w;
     float2 uv = ndc.xy * float2(0.5, -0.5) + 0.5;
-    if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0)
+    if (any(uv < 0.0) || any(uv > 1.0))
         return 1.0;
-
-    float tanTheta = sqrt(1.0 - NdotL * NdotL) / max(NdotL, 0.05);
-    float z = ndc.z - (g_frame.shadowBias + g_frame.shadowSlopeBias * min(tanTheta, 10.0));
-
-    float texel = 1.0 / SHADOW_MAP_SIZE;
+    
+    float texel = 1.0 / CASCADE_SIZE;
     int r = int(g_frame.shadowPcfRadius);
     float sum = 0.0;
     for (int y = -r; y <= r; ++y)
         for (int x = -r; x <= r; ++x)
-            sum += g_shadowMap.SampleCmpLevelZero(g_shadowCmp, uv + float2(x, y) * texel, z);
+            sum += g_shadowMap.SampleCmpLevelZero(g_shadowCmp, float3(uv + float2(x, y) * texel, c), saturate(ndc.z));
     return sum / float((2 * r + 1) * (2 * r + 1));
+}
+
+// 픽셀의 카메라 깊이로 캐스케이드를 고르고, 끝부분에서는 다음 캐스케이드와 섞음
+float ShadowFactor(float3 posWorld, float3 Ng, float3 L, out uint cascade)
+{
+    float NdotL = saturate(dot(Ng, L));
+    float tanTheta = sqrt(1.0 - NdotL * NdotL) / max(NdotL, 0.05);
+    float depth = mul(float4(posWorld, 1.0f), g_frame.view).z;
+    
+    uint count = g_frame.cascadeCount;
+    cascade = count;
+    [loop]
+    for (uint c = 0; c < count; ++c)
+        if (depth < g_frame.cascadeSplits[c])
+        {
+            cascade = c;
+            break;
+        }
+    if (cascade >= count)
+        return 1.0;
+    
+    float s = SampleCascade(cascade, posWorld, Ng, L, NdotL, tanTheta);
+    
+    float end = g_frame.cascadeSplits[cascade];
+    float begin = cascade == 0 ? 0.0 : g_frame.cascadeSplits[cascade - 1];
+    float bandStart = end - (end - begin) * g_frame.cascadeBlend;
+    if (g_frame.cascadeBlend > 0.0 && depth > bandStart)
+    {
+        float t = saturate((depth - bandStart) / max(end - bandStart, 1e-4));
+        float next = (cascade + 1 < count) ? SampleCascade(cascade + 1, posWorld, Ng, L, NdotL, tanTheta) : 1.0;
+        s = lerp(s, next, t);
+    }
+    return s;
 }
 
 float4 main(PSInput input) : SV_TARGET
@@ -125,11 +155,12 @@ float4 main(PSInput input) : SV_TARGET
         emissive *= g_emissiveMap.Sample(g_anisoWrap, uv).rgb;
     
     float shadow = 1.0;
+    uint cascade = NUM_CASCADES;
     if(g_frame.shadowEnabled)
-        shadow = ShadowFactor(input.posWorld, Ng, -normalize(g_frame.lights[0].direction));
+        shadow = ShadowFactor(input.posWorld, Ng, -normalize(g_frame.lights[0].direction), cascade);
     
     // ── 직접광 ──
-        float3 direct = 0.0;
+    float3 direct = 0.0;
     int i = 0;
     [unroll]
     for (i = 0; i < NUM_DIR_LIGHTS; ++i)
@@ -227,6 +258,12 @@ float4 main(PSInput input) : SV_TARGET
             return float4(ao.xxx, 1);
         case DEBUG_VIEW_SHADOW:
             return float4(shadow.xxx, 1);
+        case DEBUG_VIEW_CASCADES:
+        {
+            static const float3 kColors[4] = { float3(1, 0.3, 0.3), float3(0.3, 1, 0.3), float3(0.3, 0.5, 1), float3(1, 1, 0.3) };
+            float3 c = cascade < NUM_CASCADES ? kColors[cascade] : float3(0.5, 0.5, 0.5);
+            return float4(c * (0.35 + 0.65 * shadow), 1);
+        }
     }
     return float4(color, 1.0);
 }

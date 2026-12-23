@@ -43,6 +43,10 @@ public:
 	float moveSpeed = 2.0f;      // m/s
 	float lookSpeed = 0.003f;    // rad/px
 
+	float Near() const { return m_near; }
+	float Far() const { return m_far; }
+	float Aspect() const { return m_aspect; }
+
 private:
 	Vector3 m_pos{ 0.0f, 0.0f, -2.0f };
 	float m_yaw = 0.0f, m_pitch = 0.0f;   // 라디안. yaw 0 = +Z를 봄

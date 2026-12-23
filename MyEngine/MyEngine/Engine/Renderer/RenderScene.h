@@ -15,6 +15,7 @@ struct DrawItem
     hlsl::MaterialConstants material{};
     uint32_t entityId = 0; // 피킹용: Scene 엔티티 인덱스 + 1 (0 = 없음)
     D3D12_GPU_DESCRIPTOR_HANDLE materialTable{};
+    DirectX::BoundingBox worldBounds;  // 컬링용 (Mesh::localBounds를 월드로)
 };
 
 inline bool IsTessellated(const DrawItem& d) { return (d.material.textureFlags & MAT_TESSELLATE) != 0; }
@@ -45,6 +46,8 @@ struct RenderScene
 {
     hlsl::FrameConstants    frame{};
     std::vector<DrawItem>   draws;
+    std::vector<uint32_t> cameraDraws;
+    std::vector<uint32_t> cascadeDraws[NUM_CASCADES];
 
     const Texture* envMap = nullptr;
     const Texture* irradianceMap = nullptr;

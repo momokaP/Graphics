@@ -71,6 +71,8 @@ PipelineBuilder& PipelineBuilder::DepthBias(INT bias, FLOAT slopeScaled)
     return *this;
 }
 
+PipelineBuilder& PipelineBuilder::DepthClip(bool enable) { m_desc.RasterizerState.DepthClipEnable = enable ? TRUE : FALSE; return *this; }
+
 Microsoft::WRL::ComPtr<ID3D12PipelineState> PipelineBuilder::Build(ID3D12Device* device, const wchar_t* name)
 {
     // 깊이 버퍼가 없는데 깊이 테스트가 켜져 있으면 디버그 레이어 에러 → 자동으로 끔

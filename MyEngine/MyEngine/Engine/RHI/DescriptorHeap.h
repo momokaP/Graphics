@@ -37,4 +37,5 @@ private:
     UINT m_top = 0;                 // 아직 한 번도 안 쓴 칸의 시작
     bool m_shaderVisible = false;
     std::vector<UINT> m_freeList;   // 반납된 단일 칸
+    std::wstring m_name;
 };

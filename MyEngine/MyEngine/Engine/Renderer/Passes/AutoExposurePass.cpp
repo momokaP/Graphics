@@ -23,8 +23,8 @@ void AutoExposurePass::Init(const RenderInitContext& ctx)
 			auto desc = CD3DX12_RESOURCE_DESC::Buffer(bytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 			Microsoft::WRL::ComPtr<ID3D12Resource> res;
 			ThrowIfFailed(ctx.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
-				D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&res)));
-			r.Attach(res, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+				D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&res)));
+			r.Attach(res, D3D12_RESOURCE_STATE_COMMON);
 			r.SetName(name);
 		};
 	makeBuffer(m_histogram, HISTOGRAM_BINS * 4, L"Luminance Histogram");
@@ -98,20 +98,23 @@ void AutoExposurePass::Execute(RenderContext& ctx)
 	cmd->SetComputeRootDescriptorTable(1, ctx.targets->sceneColor->srv.gpu);
 	cmd->SetComputeRootDescriptorTable(2, m_uavTable.gpu);
 
+	// 버퍼는 지난 프레임 실행이 끝나며 COMMON으로 돌아가 있음 → 추적 상태를 실제에 맞춘 뒤 명시적으로 전환
+	m_histogram.SetTrackedState(D3D12_RESOURCE_STATE_COMMON);
+	m_exposure.SetTrackedState(D3D12_RESOURCE_STATE_COMMON);
+	m_histogram.Transition(cmd, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	m_exposure.Transition(cmd, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
 	auto histBarrier = CD3DX12_RESOURCE_BARRIER::UAV(m_histogram.Get());
-	
-	cmd->ResourceBarrier(1, &histBarrier);
 	{
 		GpuScope scope(cmd, ctx.profiler, L"Histogram");
 		cmd->SetPipelineState(m_histogramPso.Get());
 		cmd->Dispatch((c.width + 15) / 16, (c.height + 15) / 16, 1);
 	}
-	cmd->ResourceBarrier(1, &histBarrier);
+	cmd->ResourceBarrier(1, &histBarrier);          // Histogram의 쓰기가 끝난 뒤 Average가 읽음
 	{
 		GpuScope scope(cmd, ctx.profiler, L"Average");
 		cmd->SetPipelineState(m_averagePso.Get());
 		cmd->Dispatch(1, 1, 1);
 	}
-	m_exposure.Transition(cmd, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+	m_exposure.Transition(cmd, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);   // 톤매핑 PS가 읽음
 }

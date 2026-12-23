@@ -9,6 +9,7 @@
 #include "Scene/SceneExtract.h"
 #include "Assets/AssetManager.h"
 #include "Renderer/Renderer.h"
+#include "Renderer/RenderScene.h"
 
 #include <ImGuizmo.h>
 #include "Scene/Picking.h"
@@ -79,7 +80,27 @@ void EditorUI::DrawStats(EditorContext& ctx)
 		nullptr, 0.0f, 20.0f, ImVec2(-1.0f, 40.0f));   // 0~20ms 범위, 스파이크가 보이도록
 	ImGui::Text("CPU wait for GPU: %.2f ms", ctx.renderer.LastGpuWaitMs());
 	ImGui::Text("Upload: %.1f KB", ctx.renderer.UploadBytesUsed() / 1024.0);
-	ImGui::Text("Draws: %zu  (entities %zu)", ctx.lastDrawCount, ctx.scene.entities.size());
+
+	// ── 드로우와 컬링 (직전 프레임) ──
+	const RenderScene& f = ctx.lastFrame;
+	ImGui::Text("Draws: %zu candidates  (entities %zu)", f.draws.size(), ctx.scene.entities.size());
+	ImGui::Text("  Camera: %zu  (culled %zu)", f.cameraDraws.size(), f.draws.size() - f.cameraDraws.size());
+
+	const uint32_t cascades = f.frame.shadowEnabled ? f.frame.cascadeCount : 0u;
+	if (cascades == 0)
+		ImGui::TextDisabled("  Shadow: off");
+	else
+	{
+		size_t shadowTotal = 0;
+		for (uint32_t c = 0; c < cascades; ++c) shadowTotal += f.cascadeDraws[c].size();
+		ImGui::Text("  Shadow: %zu total", shadowTotal);
+		for (uint32_t c = 0; c < cascades; ++c)
+		{
+			ImGui::SameLine();
+			ImGui::Text("C%u %zu", c, f.cascadeDraws[c].size());
+		}
+	}
+
 	ImGui::Text("Meshes %zu  Textures %zu  Materials %zu",
 		ctx.assets.MeshCount(), ctx.assets.TextureCount(), ctx.assets.MaterialCount());
 
@@ -307,16 +328,19 @@ void EditorUI::DrawSceneSettings(EditorContext& ctx)
 	ImGui::RadioButton("Point", &s.lightType, 1);       ImGui::SameLine();
 	ImGui::RadioButton("Spot", &s.lightType, 2);
 	
-	ImGui::SeparatorText("Shadow (Directional)");
+	ImGui::SeparatorText("Shadow (CSM)");
 	auto& sh = s.shadow;
 	ImGui::Checkbox("Enabled##shadow", &sh.enabled);
-	ImGui::DragFloat3("Center##shadow", &sh.center.x, 0.05f);
-	ImGui::SliderFloat("Extent", &sh.extent, 1.0f, 30.0f);
-	ImGui::SliderFloat("Bias", &sh.bias, 0.0f, 0.01f, "%.5f", ImGuiSliderFlags_Logarithmic);
-	ImGui::SliderFloat("Slope Bias", &sh.slopeBias, 0.0f, 0.01f, "%.5f", ImGuiSliderFlags_Logarithmic);
+	ImGui::SliderInt("Cascades", &sh.cascadeCount, 1, NUM_CASCADES);
+	ImGui::SliderFloat("Max Distance", &sh.maxDistance, 5.0f, 100.0f);
+	ImGui::SliderFloat("Split Lambda", &sh.splitLambda, 0.0f, 1.0f);
+	ImGui::SliderFloat("Caster Padding", &sh.casterPadding, 0.0f, 50.0f);
+	ImGui::SliderFloat("Cascade Blend", &sh.cascadeBlend, 0.0f, 0.3f);
+	ImGui::Checkbox("Texel Snap", &sh.texelSnap);
+	ImGui::SliderFloat("Bias (texels)", &sh.bias, 0.0f, 5.0f);
+	ImGui::SliderFloat("Slope Bias (texels)", &sh.slopeBias, 0.0f, 5.0f);
 	ImGui::SliderFloat("Normal Offset (texels)", &sh.normalOffset, 0.0f, 4.0f);
 	ImGui::SliderInt("PCF Radius", &sh.pcfRadius, 0, 3);
-	ImGui::Image((ImTextureID)ctx.renderer.ShadowMap().srv.gpu.ptr, ImVec2(160, 160));
 
 	const bool isDir = s.lightType == 0, isSpot = s.lightType == 2;
 	ImGui::DragFloat3("Strength", &s.light.strength.x, 0.01f, 0.0f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
@@ -406,9 +430,10 @@ void EditorUI::DrawRenderSettings(EditorContext& ctx)
 
 	ImGui::Checkbox("Luminance False Color", &ctx.view.showFalseColor);
 	ImGui::Checkbox("Histogram Overlay", &ctx.view.showHistogram);
+	ImGui::Checkbox("Frustum Culling", &ctx.view.frustumCulling);
 
 	int dv = int(ctx.view.debugView);
-	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0Shadow\0"))
+	if (ImGui::Combo("Debug View", &dv, "None\0Normal\0Tangent\0UV\0Base Color\0Roughness\0Metallic\0AO\0Shadow\0Cascades\0"))
 		ctx.view.debugView = uint32_t(dv);
 }
 

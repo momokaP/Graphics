@@ -132,6 +132,12 @@ void Texture::WriteSrvTo(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst) 
         desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
         desc.TextureCube.MipLevels = d.MipLevels;
     }
+    else if (d.DepthOrArraySize > 1)
+    {
+        desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+        desc.Texture2DArray.MipLevels = d.MipLevels;
+        desc.Texture2DArray.ArraySize = d.DepthOrArraySize;
+    }
     else
     {
         desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
@@ -150,7 +156,7 @@ void Texture::WriteNullSrv(ID3D12Device* device, D3D12_CPU_DESCRIPTOR_HANDLE dst
     device->CreateShaderResourceView(nullptr, &d, dst);
 }
 
-void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, DescriptorHeap* srvHeap, UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name)
+void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, DescriptorHeap* srvHeap, UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name, UINT arraySize)
 {
     D3D12_CLEAR_VALUE clear = {};
     clear.Format = format; // 클리어 값은 DSV 포맷(D32_FLOAT)으로
@@ -159,7 +165,7 @@ void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, Descrip
     const bool readable = (srvHeap != nullptr);
     auto heap = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     auto desc = CD3DX12_RESOURCE_DESC::Tex2D(readable ? DepthToTypeless(format) : format,
-        width, height, 1, 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+        width, height, UINT16(arraySize), 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
 
     m_state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
     ThrowIfFailed(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_state,
@@ -167,12 +173,23 @@ void Texture::CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, Descrip
     SetName(name);
     m_isCube = false;
 
-    if (!dsv.IsValid()) dsv = dsvHeap.Allocate();
-    D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
-    dsvDesc.Format = format;
-    dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-    device->CreateDepthStencilView(m_resource.Get(), &dsvDesc, dsv.cpu);
-
+    if (!dsv.IsValid()) dsv = dsvHeap.Allocate(arraySize);
+    m_dsvIncrement = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+    for (UINT i = 0; i < arraySize; ++i)
+    {
+        D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+        dsvDesc.Format = format;
+        if (arraySize > 1)
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+            dsvDesc.Texture2DArray.FirstArraySlice = i;
+            dsvDesc.Texture2DArray.ArraySize = 1;
+        }
+        else
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+        device->CreateDepthStencilView(m_resource.Get(), &dsvDesc, DsvSlice(i));
+    }
+    
     if (readable)
     {
         m_srvFormat = DepthToSrv(format);

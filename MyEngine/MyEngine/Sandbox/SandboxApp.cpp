@@ -85,7 +85,7 @@ void SandboxApp::LoadAssets()
 	rock.textures[MAT_SLOT_HEIGHT] = rockHeight;
 	rock.params.baseColor = Vector3(1.0f);
 	rock.params.roughness = 1.0f;
-	rock.params.uvScale = Vector2(3.0f);
+	rock.params.uvScale = Vector2(20.0f);
 	const MaterialHandle rockMat = m_assets.CreateMaterial(rock);
 
 	Transform tBox;
@@ -106,7 +106,7 @@ void SandboxApp::LoadAssets()
 	Transform tGround;
 	tGround.position = { 0.0f, -0.5f, 0.0f };
 	tGround.rotation = Quaternion::CreateFromAxisAngle(Vector3::UnitX, DirectX::XM_PIDIV2);  // X축 90도
-	tGround.scale = Vector3(3.0f);
+	tGround.scale = Vector3(20.0f);
 	m_scene.Add("Ground", ground, rockMat, tGround);
 	// MakeSquare가 XY 평면이면 X축 90도로 눕힘. 방향이 반대면 -XM_PIDIV2
 
@@ -127,6 +127,17 @@ void SandboxApp::LoadAssets()
 				m_scene.Add(m.name, sphere, m_assets.CreateMaterial(m), t);
 			}
 	}
+
+	constexpr bool kSpawnStressGrid = true;
+	if (kSpawnStressGrid)
+		for (int z = 0; z < 20; ++z)
+			for (int x = 0; x < 20; ++x)
+			{
+				Transform t;
+				t.position = { -15.0f + x * 1.5f, -0.35f, -5.0f + z * 1.5f };
+				t.scale = Vector3(0.15f);
+				m_scene.Add("Crate", box, matte, t);
+			}
 }
 
 void SandboxApp::InitGUI()
@@ -207,7 +218,7 @@ void SandboxApp::UpdateGUI()
 {
 	ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "SandboxApp (Renderer)");
 
-	EditorContext ctx{ m_scene, m_assets, m_view, m_renderer, m_renderScene.draws.size() };
+	EditorContext ctx{ m_scene, m_assets, m_view, m_renderer, m_renderScene };
 	m_editor.Draw(ctx);
 
 	// 패널 폭이 바뀌면 씬 뷰포트 재계산 (앱의 일: 창 레이아웃)

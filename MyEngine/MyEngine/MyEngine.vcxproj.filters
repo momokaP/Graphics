@@ -296,6 +296,9 @@
     <ClInclude Include="Engine\Renderer\Passes\ShadowPass.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Scene\Culling.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

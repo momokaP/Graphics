@@ -94,8 +94,11 @@ namespace hlsl
 #define EXPOSURE_HIST_OFFSET  4          //   정규화된 히스토그램 256칸
 #define EXPOSURE_BUFFER_COUNT (EXPOSURE_HIST_OFFSET + HISTOGRAM_BINS)
 
-#define SHADOW_MAP_SIZE 2048
 #define DEBUG_VIEW_SHADOW 8
+
+#define NUM_CASCADES 4
+#define CASCADE_SIZE 2048
+#define DEBUG_VIEW_CASCADES 9
 
 INTEROP_BEGIN
 
@@ -107,7 +110,7 @@ struct Light                        // 48 B
 };
 
 // b0: 프레임당 1번
-struct FrameConstants               // 464 B
+struct FrameConstants               // 688 B
 {
     float4x4 view;
     float4x4 proj;
@@ -116,9 +119,11 @@ struct FrameConstants               // 464 B
     Light    lights[MAX_LIGHTS];
     uint debugView; float tessMaxFactor; float tessMinDist; float tessMaxDist;
     // ── 방향광 그림자 ──
-    float4x4 lightViewProj;
-    float shadowBias; float shadowSlopeBias; float shadowNormalOffset; float shadowTexelWorld;
-    uint shadowPcfRadius; uint shadowEnabled; float _pad1; float _pad2;
+    float4x4 cascadeViewProj[NUM_CASCADES]; // 캐스케이드마다 월드 → 그림자 클립
+    float4 cascadeSplits; // 각 캐스케이드의 끝 (카메라 뷰 공간 깊이)
+    float4 cascadeTexelWorld; // 각 캐스케이드 텍셀 하나의 월드 크기
+    float shadowBias; float shadowSlopeBias; float shadowNormalOffset; uint shadowPcfRadius;
+    uint shadowEnabled; uint cascadeCount; float cascadeBlend; float _pad1;
 };
 
 // b1: 드로우마다
@@ -177,9 +182,9 @@ namespace hlsl
     static_assert(sizeof(Light) == 48, "Light layout mismatch with HLSL");
     static_assert(offsetof(FrameConstants, eyeWorld) == 192, "FrameConstants layout");
     static_assert(offsetof(FrameConstants, lights) == 208, "lights 배열은 16B 경계에서 시작해야 함");
-    static_assert(sizeof(FrameConstants) == 464, "FrameConstants layout");
-    static_assert(offsetof(FrameConstants, debugView) == 352, "FrameConstants layout");
-    static_assert(offsetof(FrameConstants, lightViewProj) == 368, "FrameConstants layout");
+    static_assert(sizeof(FrameConstants) == 688, "FrameConstants layout");
+    static_assert(offsetof(FrameConstants, cascadeViewProj) == 368, "FrameConstants layout");
+    static_assert(offsetof(FrameConstants, cascadeSplits) == 624, "FrameConstants layout");
     static_assert(sizeof(ObjectConstants) == 128, "ObjectConstants layout");
     static_assert(sizeof(MaterialConstants) == 96, "MaterialConstants layout");
     static_assert(offsetof(MaterialConstants, emissive) == 16, "MaterialConstants layout");

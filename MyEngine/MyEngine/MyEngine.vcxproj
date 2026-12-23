@@ -229,6 +229,7 @@
     <ClInclude Include="Engine\RHI\ShaderCache.h" />
     <ClInclude Include="Engine\RHI\ShaderCompiler.h" />
     <ClInclude Include="Engine\Scene\Camera.h" />
+    <ClInclude Include="Engine\Scene\Culling.h" />
     <ClInclude Include="Engine\Scene\Picking.h" />
     <ClInclude Include="Engine\Scene\Scene.h" />
     <ClInclude Include="Engine\Scene\SceneExtract.h" />

@@ -11,6 +11,7 @@ void DescriptorHeap::Init(ID3D12Device* device, D3D12_DESCRIPTOR_HEAP_TYPE type,
     desc.Flags = shaderVisible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
     ThrowIfFailed(device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&m_heap)));
     m_heap->SetName(name);
+    m_name = name;
 
     m_increment = device->GetDescriptorHandleIncrementSize(type);
     m_capacity = capacity;
@@ -31,7 +32,12 @@ DescriptorHandle DescriptorHeap::Allocate(UINT count)
     else
     {
         if (m_top + count > m_capacity)
-            throw std::runtime_error("Descriptor heap is full");   // 조용히 덮어쓰지 않고 바로 실패
+        {
+            char buf[160];
+            sprintf_s(buf, "Descriptor heap is full: %ls (capacity %u, requested %u)", m_name.c_str(), m_capacity, count);
+            OutputDebugStringA((std::string(buf) + "\n").c_str());
+            throw std::runtime_error(buf);
+        }
         index = m_top;
         m_top += count;
     }

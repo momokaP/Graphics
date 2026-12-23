@@ -40,12 +40,16 @@ struct PostProcess
 struct ShadowSettings
 {
 	bool  enabled = true;
-	DirectX::SimpleMath::Vector3 center{ 0.0f, 0.0f, 1.0f };   // 그림자를 덮을 영역의 중심
-	float extent = 5.0f;          // 중심에서 각 방향 반경 (m)
-	float bias = 0.0005f;         // 깊이 단위 (0~1 = 0~4×extent)
-	float slopeBias = 0.0005f;
-	float normalOffset = 1.5f;    // 그림자 맵 텍셀 단위
-	int   pcfRadius = 1;          // 0 = 하드웨어 2×2만, 1 = 3×3, 2 = 5×5
+	int   cascadeCount = 4;
+	float maxDistance = 30.0f;     // 그림자를 그리는 최대 거리 (카메라 far와 별개)
+	float splitLambda = 0.7f;      // 0 = 균등, 1 = 로그
+	float casterPadding = 10.0f;   // 구의 빛 쪽 앞으로 캐스터를 담을 여유 (m)
+	float cascadeBlend = 0.1f;     // 각 캐스케이드 끝 10%에서 다음 것과 섞음
+	bool  texelSnap = true;        // 망가뜨리기용 스위치
+	float bias = 0.5f;             // 아래 셋은 텍셀 단위
+	float slopeBias = 1.0f;
+	float normalOffset = 1.0f;
+	int   pcfRadius = 1;
 };
 
 struct Scene

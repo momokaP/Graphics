@@ -25,6 +25,7 @@ public:
 
     // 현재 상태와 같으면 아무것도 안 함
     void Transition(ID3D12GraphicsCommandList* cmd, D3D12_RESOURCE_STATES newState);
+    void SetTrackedState(D3D12_RESOURCE_STATES state) { m_state = state; }
 
 protected:
     Microsoft::WRL::ComPtr<ID3D12Resource> m_resource;

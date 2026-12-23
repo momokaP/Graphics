@@ -30,9 +30,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 	}
 	catch (const std::exception& e)
 	{
-		OutputDebugStringA(e.what());
-		OutputDebugStringA("\n");
-		MessageBoxA(nullptr, e.what(), "MyEngine - Fatal Error", MB_OK | MB_ICONERROR);
+		const int len = MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, nullptr, 0);   // 필요한 길이 (끝의 0 포함)
+		std::wstring msg(len > 0 ? size_t(len - 1) : 0, L'\0');
+		if (len > 0) MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, msg.data(), len);
+
+		OutputDebugStringW(msg.c_str());
+		OutputDebugStringW(L"\n");
+		MessageBoxW(nullptr, msg.c_str(), L"MyEngine - Fatal Error", MB_OK | MB_ICONERROR);
 		return -1;
 	}
 }

@@ -37,6 +37,8 @@ struct SceneView
 	float deltaTime = 0.016f;
 	bool showFalseColor = false;
 	bool showHistogram = false;
+
+	bool frustumCulling = true;
 };
 
 // Scene + Assets → RenderScene (렌더러 입력 스냅샷)

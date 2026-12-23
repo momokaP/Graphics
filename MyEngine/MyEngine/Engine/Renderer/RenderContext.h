@@ -41,6 +41,13 @@ struct RenderTargets
     D3D12_GPU_DESCRIPTOR_HANDLE exposure{}; // AutoExposurePass 실행 뒤에 채워짐 (노출 버퍼 SRV)
 };
 
+// 드로우 하나의 상수 버퍼 GPU 주소 (프레임 시작에 한 번만 업로드, 모든 패스가 공유)
+struct DrawConstantsGpu
+{
+    D3D12_GPU_VIRTUAL_ADDRESS object = 0; // b1: ObjectConstants
+    D3D12_GPU_VIRTUAL_ADDRESS material = 0; // b2: MaterialConstants
+};
+
 // Execute 때 패스에 주는 것: 기록할 커맨드 리스트와 이번 프레임의 데이터
 struct RenderContext
 {
@@ -49,4 +56,6 @@ struct RenderContext
     const RenderScene* scene = nullptr;
     RenderTargets* targets = nullptr;
     GpuProfiler* profiler = nullptr; // 패스 안의 세부 구간용 (예: Bloom의 bright/blur)
+    const DrawConstantsGpu* drawConstants = nullptr; // scene->draws와 같은 인덱스
 };
+

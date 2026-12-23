@@ -48,11 +48,15 @@ bool IdPass::CreatePipelines(const RenderInitContext& ctx)
 void IdPass::Execute(RenderContext& ctx)
 {
 	ID3D12GraphicsCommandList* cmd = ctx.cmd;
+	const RenderScene& scene = *ctx.scene;
+	
 	cmd->SetPipelineState(m_pso.Get());
 
-	for (const DrawItem& d : ctx.scene->draws)
+	for (uint32_t idx : scene.cameraDraws)
 	{
-		cmd->SetGraphicsRootConstantBufferView(RP_Object, ctx.upload->Push(d.object));
+		const DrawItem& d = scene.draws[idx];
+
+		cmd->SetGraphicsRootConstantBufferView(RP_Object, ctx.drawConstants[idx].object);
 		cmd->SetGraphicsRoot32BitConstant(RP_Debug, d.entityId, kObjectIdOffset);
 	
 		D3D12_VERTEX_BUFFER_VIEW vbv = d.vertexBuffer->VertexView();

@@ -37,7 +37,8 @@ public:
 
     // 깊이 버퍼. srvHeap을 주면 타입리스로 만들어 셰이더에서도 읽을 수 있게 (R32_FLOAT SRV)
     void CreateDepth(ID3D12Device* device, DescriptorHeap& dsvHeap, DescriptorHeap* srvHeap,
-        UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name);
+        UINT width, UINT height, DXGI_FORMAT format, const wchar_t* name, UINT arraySize = 1);
+    D3D12_CPU_DESCRIPTOR_HANDLE DsvSlice(UINT i) const { return { dsv.cpu.ptr + SIZE_T(i) * m_dsvIncrement }; }
 
 private:
     void WriteSrv(ID3D12Device* device);
@@ -46,4 +47,5 @@ private:
     bool  m_isCube = false;
 
     DXGI_FORMAT m_srvFormat = DXGI_FORMAT_UNKNOWN;
+    UINT m_dsvIncrement = 0;
 };

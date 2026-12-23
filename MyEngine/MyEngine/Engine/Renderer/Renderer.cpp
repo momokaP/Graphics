@@ -35,7 +35,7 @@ void Renderer::Init(const Desc& desc)
     ID3D12Device* device = m_gfx.Device();
 
     m_rtvHeap.Init(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 16, false, L"RTV Heap");
-    m_dsvHeap.Init(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 4, false, L"DSV Heap");
+    m_dsvHeap.Init(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 16, false, L"DSV Heap");
     m_srvHeap.Init(device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1024, true, L"CBV/SRV Heap");
 
     SwapChain::Desc sc;
@@ -59,7 +59,7 @@ void Renderer::Init(const Desc& desc)
     m_commandList->SetName(L"Main CommandList");
     ThrowIfFailed(m_commandList->Close());
 
-    m_uploadAlloc.Init(device, kFrameCount, 1 * 1024 * 1024, L"Dynamic Upload");
+    m_uploadAlloc.Init(device, kFrameCount, 4 * 1024 * 1024, L"Dynamic Upload");
 
     // 피킹 리드백 버퍼: CPU가 Map해서 읽을 수 있는 힙. 슬롯 오프셋은 512 정렬 (텍스처 복사 규칙)
     {
@@ -189,6 +189,14 @@ void Renderer::RecordFrame(const RenderScene& scene)
     m_uploadAlloc.BeginFrame(m_frameIndex);
     m_profiler.BeginFrame(m_frameIndex);
 
+    // 드로우별 상수를 프레임 시작에 한 번만 업로드 → 모든 패스가 주소를 공유
+    m_drawConstants.resize(scene.draws.size());
+    for (size_t i = 0; i < scene.draws.size(); ++i)
+    {
+        m_drawConstants[i].object = m_uploadAlloc.Push(scene.draws[i].object);
+        m_drawConstants[i].material = m_uploadAlloc.Push(scene.draws[i].material);
+    }
+
     ID3D12GraphicsCommandList* cmd = m_commandList.Get();
 
     RenderTargets targets;
@@ -199,7 +207,7 @@ void Renderer::RecordFrame(const RenderScene& scene)
     targets.width = m_width;
     targets.height = m_height;
 
-    RenderContext ctx{ cmd, &m_uploadAlloc, &scene, &targets, &m_profiler };
+    RenderContext ctx{ cmd, &m_uploadAlloc, &scene, &targets, &m_profiler, m_drawConstants.data() };
 
     // [임시] 타임라인에서 프레임 구분용. 이 프레임이 받을 fence 값 = 현재 마지막 Signal + 1
     wchar_t frameName[32];

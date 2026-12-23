@@ -29,6 +29,7 @@ public:
     PipelineBuilder& Topology(D3D12_PRIMITIVE_TOPOLOGY_TYPE type);
     PipelineBuilder& FillMode(D3D12_FILL_MODE fill);
     PipelineBuilder& DepthBias(INT bias, FLOAT slopeScaled);
+    PipelineBuilder& DepthClip(bool enable); // false = 가까운 평면 앞의 물체를 깊이 0으로 눌러 그림 (팬케이킹)
     Microsoft::WRL::ComPtr<ID3D12PipelineState> Build(ID3D12Device* device, const wchar_t* name);
 
     // 실패하면 nullptr (리로드용). 원인은 디버그 레이어 출력 참고
